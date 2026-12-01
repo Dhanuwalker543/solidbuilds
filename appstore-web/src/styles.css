@@ -529,12 +529,19 @@
 
 .viewport-bezel {
   position: fixed;
-  inset: 7px;
-  border-radius: 22px;
+  inset: 5px;
+  border-radius: 18px;
   box-shadow: 0 0 0 24px var(--notch-bg);
   pointer-events: none;
   z-index: 44;
   transition: box-shadow 200ms ease;
+}
+
+@media (min-width: 1024px) {
+  .viewport-bezel {
+    inset: 7px;
+    border-radius: 22px;
+  }
 }
 
 .notch-bar {
@@ -756,8 +763,7 @@
 [data-theme='dark'] .border-\[\#C5C8C7\]\/60,
 [data-theme='dark'] .border-\[\#C5C8C7\] { border-color: rgba(255, 255, 255, 0.11) !important; }
 
-[data-theme='dark'] header,
-[data-theme='dark'] header > div.lg\:hidden {
+[data-theme='dark'] header:not(.notch-header) {
   background-color: rgba(12, 12, 14, 0.86) !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
 }

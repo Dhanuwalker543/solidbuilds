@@ -16,13 +16,13 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
   imports: [FormsModule, RouterOutlet, RouterLink, RouterLinkActive, AppIconComponent, SearchSuggestionsComponent],
   template: `
     <div class="min-h-screen flex flex-col ambient-field text-[#252728]">
-      <!-- 4-sided desktop bezel matching Notch frame -->
-      <div class="hidden lg:block viewport-bezel" aria-hidden="true"></div>
+      <!-- 4-sided viewport bezel matching Notch frame (mobile + desktop) -->
+      <div class="viewport-bezel" aria-hidden="true"></div>
 
-      <!-- Desktop Centered Apple-Style Notch Navbar (lg+) + Mobile Compact Header (<lg) -->
-      <header class="sticky top-0 z-45">
+      <!-- Centered Apple-Style Notch Navbar (Desktop + Mobile/Tablet) -->
+      <header class="sticky top-0 z-45 notch-header">
         <!-- Top frame bar synced with Notch -->
-        <div class="hidden lg:block h-[7px] w-full" style="background-color: var(--notch-bg);"></div>
+        <div class="h-[5px] lg:h-[7px] w-full" style="background-color: var(--notch-bg);"></div>
 
         <!-- Centered Desktop Notch -->
         <div class="hidden lg:flex justify-center px-4 pointer-events-none">
@@ -127,52 +127,82 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
           </div>
         </div>
 
-        <!-- Mobile / Tablet Header (< lg) -->
-        <div class="lg:hidden border-b border-[#D9DADB]/80 bg-[#F4F4F1]/85 backdrop-blur-xl px-4 h-13 flex items-center justify-between gap-3">
-          <a routerLink="/" class="flex items-center gap-2.5 shrink-0">
-            <span class="w-7 h-7 rounded-lg bg-[#181A1B] text-[#F4F4F1] flex items-center justify-center font-mono text-[10px] font-semibold">
-              SB
-            </span>
-            <span class="text-xs font-semibold tracking-tight text-[#181A1B]">SolidBuilds</span>
-          </a>
-
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              (click)="theme.toggle()"
-              class="w-8 h-8 rounded-full border border-[#C5C8C7] bg-white/70 inline-flex items-center justify-center text-[#252728]"
-              aria-label="Toggle color theme"
-            >
-              <app-icon [name]="theme.mode() === 'light' ? 'moon' : 'sun'" [size]="14"></app-icon>
-            </button>
-            @if (auth.isUserAuthenticated()) {
-              <a
-                routerLink="/profile"
-                class="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-white/75 border border-[#C5C8C7]"
+        <!-- Mobile / Tablet Centered Notch (< lg) -->
+        <div class="lg:hidden flex justify-center px-5 pointer-events-none">
+          <div class="notch-bar pointer-events-auto px-3.5 py-1.5 flex items-center gap-3 max-w-[calc(100vw-44px)]">
+            <a routerLink="/" class="flex items-center gap-2 shrink-0">
+              <span
+                class="w-6 h-6 rounded-lg flex items-center justify-center font-mono text-[10px] font-semibold"
+                style="background-color: var(--notch-chip); color: var(--notch-fg);"
               >
-                @if (auth.currentUser()?.profilePictureUrl) {
-                  <img [src]="auth.currentUser()!.profilePictureUrl" alt="Avatar" class="w-5 h-5 rounded-full object-cover" />
-                } @else {
-                  <span class="w-5 h-5 rounded-full bg-[#252728] text-[#F4F4F1] text-[9px] flex items-center justify-center font-medium">
-                    {{ auth.currentUser()?.fullName?.charAt(0) }}
-                  </span>
-                }
-              </a>
-            }
-            <button
-              type="button"
-              (click)="mobileOpen.set(!mobileOpen())"
-              class="w-8 h-8 rounded-full border border-[#C5C8C7] bg-white/70 flex items-center justify-center text-[#181A1B]"
-              aria-label="Toggle menu"
-            >
-              <app-icon [name]="mobileOpen() ? 'x' : 'menu'" [size]="15"></app-icon>
-            </button>
+                SB
+              </span>
+              <span class="text-xs font-semibold tracking-tight whitespace-nowrap" style="color: var(--notch-fg);">
+                SolidBuilds
+              </span>
+            </a>
+
+            <span class="h-3.5 w-px shrink-0" style="background-color: var(--notch-divider);"></span>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                (click)="theme.toggle()"
+                class="w-7 h-7 rounded-full inline-flex items-center justify-center opacity-85 hover:opacity-100 transition-opacity cursor-pointer"
+                style="background-color: var(--notch-chip); color: var(--notch-fg);"
+                [title]="theme.mode() === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'"
+                aria-label="Toggle color theme"
+              >
+                <app-icon [name]="theme.mode() === 'light' ? 'moon' : 'sun'" [size]="13"></app-icon>
+              </button>
+
+              <button
+                type="button"
+                (click)="radialMenuOpen.set(!radialMenuOpen())"
+                class="hidden sm:inline-flex w-7 h-7 rounded-full items-center justify-center opacity-85 hover:opacity-100 transition-opacity cursor-pointer"
+                style="background-color: var(--notch-chip); color: var(--notch-fg);"
+                title="Orbital Navigation Dial"
+                aria-label="Toggle circular navigation dial"
+              >
+                <app-icon name="compass" [size]="13"></app-icon>
+              </button>
+
+              @if (auth.isUserAuthenticated()) {
+                <a
+                  routerLink="/profile"
+                  class="inline-flex items-center justify-center rounded-full p-0.5 opacity-90 hover:opacity-100 transition-opacity"
+                  style="background-color: var(--notch-chip); color: var(--notch-fg);"
+                  aria-label="User profile"
+                >
+                  @if (auth.currentUser()?.profilePictureUrl) {
+                    <img [src]="auth.currentUser()!.profilePictureUrl" alt="Avatar" class="w-6 h-6 rounded-full object-cover" />
+                  } @else {
+                    <span
+                      class="w-6 h-6 rounded-full text-[9px] flex items-center justify-center font-semibold"
+                      style="background-color: var(--notch-fg); color: var(--notch-bg);"
+                    >
+                      {{ auth.currentUser()?.fullName?.charAt(0) }}
+                    </span>
+                  }
+                </a>
+              }
+
+              <button
+                type="button"
+                (click)="mobileOpen.set(!mobileOpen())"
+                class="w-7 h-7 rounded-full inline-flex items-center justify-center opacity-90 hover:opacity-100 transition-opacity cursor-pointer"
+                style="background-color: var(--notch-chip); color: var(--notch-fg);"
+                aria-label="Toggle menu"
+              >
+                <app-icon [name]="mobileOpen() ? 'x' : 'menu'" [size]="14"></app-icon>
+              </button>
+            </div>
           </div>
         </div>
 
         <!-- Mobile Menu Drawer -->
         @if (mobileOpen()) {
-          <div class="lg:hidden mt-2 mx-3 glass-surface-strong rounded-3xl p-4 space-y-1.5 shadow-2xl">
+          <div class="lg:hidden mt-2.5 mx-4 sm:max-w-md sm:mx-auto glass-surface-strong rounded-3xl p-4 space-y-1.5 shadow-2xl">
             @for (item of navItems; track item.path) {
               <a
                 [routerLink]="item.path"
@@ -299,7 +329,7 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
       <!-- Mobile Bottom Scroll-to-Hide 5-Slot Glass Pill Bar (Top 4 Categories + Search) -->
       @if (topCategories().length > 0 && !mobileOpen() && !radialMenuOpen()) {
         <div
-          class="md:hidden fixed bottom-3 inset-x-3 z-40 transition-all duration-300 ease-out space-y-2"
+          class="md:hidden fixed bottom-3.5 inset-x-3.5 z-40 transition-all duration-300 ease-out space-y-2"
           [class]="bottomNavHidden() ? 'translate-y-24 opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'"
         >
           @if (mobileSearchOpen()) {
