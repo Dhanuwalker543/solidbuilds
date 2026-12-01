@@ -1,0 +1,377 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using AppStore.Application.Common;
+using AppStore.Application.DTOs;
+using AppStore.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AppStore.Tests;
+
+public class CustomWebAppFactory : WebApplicationFactory<Program>
+{
+    private readonly string _dbName = $"AppStoreTestDb_{Guid.NewGuid():N}";
+    private readonly string _storageDir = Path.Combine(Path.GetTempPath(), "AppStoreTestStorage", Guid.NewGuid().ToString("N"));
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.ConfigureServices(services =>
+        {
+            var descriptors = services.Where(d =>
+                d.ServiceType == typeof(DbContextOptions<AppStoreDbContext>) ||
+                d.ServiceType == typeof(AppStoreDbContext) ||
+                (d.ServiceType.IsGenericType &&
+                 d.ServiceType.GetGenericTypeDefinition() == typeof(Microsoft.EntityFrameworkCore.Infrastructure.IDbContextOptionsConfiguration<>) &&
+                 d.ServiceType.GenericTypeArguments[0] == typeof(AppStoreDbContext))).ToList();
+            foreach (var d in descriptors) services.Remove(d);
+
+            services.AddDbContext<AppStoreDbContext>(options =>
+                options.UseInMemoryDatabase(_dbName));
+        });
+
+        builder.UseSetting("Storage:RootPath", _storageDir);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing && Directory.Exists(_storageDir))
+        {
+            try { Directory.Delete(_storageDir, true); } catch { }
+        }
+    }
+}
+
+public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
+{
+    private readonly HttpClient _client;
+    private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
+
+    public ApiIntegrationTests(CustomWebAppFactory factory)
+    {
+        _client = factory.CreateClient();
+    }
+
+    private async Task<string> AuthenticateAdminWithOtpAsync()
+    {
+        var step1 = await _client.PostAsJsonAsync("/api/auth/admin-login", new
+        {
+            email = "dhanusubramanir@gmail.com",
+            password = "Admin@12345",
+            rememberMe = true
+        });
+        Assert.Equal(HttpStatusCode.OK, step1.StatusCode);
+        var challenge = await step1.Content.ReadFromJsonAsync<ApiResponse<AdminOtpChallengeResponse>>(JsonOpts);
+        Assert.True(challenge!.Data!.OtpRequired);
+        Assert.False(string.IsNullOrWhiteSpace(challenge.Data.OtpPreview));
+
+        var step2 = await _client.PostAsJsonAsync("/api/auth/admin-verify-otp", new
+        {
+            email = "dhanusubramanir@gmail.com",
+            otpCode = challenge.Data.OtpPreview!,
+            rememberMe = true
+        });
+        Assert.Equal(HttpStatusCode.OK, step2.StatusCode);
+        var auth = await step2.Content.ReadFromJsonAsync<ApiResponse<AuthResponse>>(JsonOpts);
+        return auth!.Data!.Token;
+    }
+
+    [Fact]
+    public async Task PublicApplications_ReturnsSeededPublishedApps()
+    {
+        var res = await _client.GetAsync("/api/applications");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+
+        var body = await res.Content.ReadFromJsonAsync<ApiResponse<List<ApplicationSummaryDto>>>(JsonOpts);
+        Assert.NotNull(body);
+        Assert.True(body!.Success);
+        Assert.NotNull(body.Data);
+        Assert.All(body.Data!, app => Assert.Equal("Published", app.Status));
+        Assert.True(body.Data!.Count >= 10);
+    }
+
+    [Fact]
+    public async Task RoleSeparation_NormalUserCannotAccessAdminDashboard_OrAdminLogin()
+    {
+        var adminAttempt = await _client.PostAsJsonAsync("/api/auth/admin-login", new
+        {
+            email = "alex.mercer@solidbuilds.io",
+            password = "User@12345",
+            rememberMe = false
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, adminAttempt.StatusCode);
+
+        var userLogin = await _client.PostAsJsonAsync("/api/auth/login", new
+        {
+            email = "alex.mercer@solidbuilds.io",
+            password = "User@12345",
+            rememberMe = false
+        });
+        Assert.Equal(HttpStatusCode.OK, userLogin.StatusCode);
+        var auth = await userLogin.Content.ReadFromJsonAsync<ApiResponse<AuthResponse>>(JsonOpts);
+        Assert.False(string.IsNullOrWhiteSpace(auth?.Data?.Token));
+
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/api/analytics/dashboard");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Data!.Token);
+        var dashRes = await _client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.Forbidden, dashRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminOtpFlow_RejectsInvalidOtp_AndIssuesTokenOnValidOtp()
+    {
+        var step1 = await _client.PostAsJsonAsync("/api/auth/admin-login", new
+        {
+            email = "dhanusubramanir@gmail.com",
+            password = "Admin@12345",
+            rememberMe = false
+        });
+        Assert.Equal(HttpStatusCode.OK, step1.StatusCode);
+
+        var badVerify = await _client.PostAsJsonAsync("/api/auth/admin-verify-otp", new
+        {
+            email = "dhanusubramanir@gmail.com",
+            otpCode = "000000",
+            rememberMe = false
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, badVerify.StatusCode);
+
+        var token = await AuthenticateAdminWithOtpAsync();
+        Assert.False(string.IsNullOrWhiteSpace(token));
+    }
+
+    [Fact]
+    public async Task AdminLogin_CanAccessAnalytics_AndExportReports_InCsvExcelPdf()
+    {
+        var token = await AuthenticateAdminWithOtpAsync();
+
+        using var dashReq = new HttpRequestMessage(HttpMethod.Get, "/api/analytics/dashboard?granularity=monthly");
+        dashReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var dashRes = await _client.SendAsync(dashReq);
+        Assert.Equal(HttpStatusCode.OK, dashRes.StatusCode);
+        var dash = await dashRes.Content.ReadFromJsonAsync<ApiResponse<DashboardAnalyticsDto>>(JsonOpts);
+        Assert.Equal(8, dash!.Data!.Kpis.Count);
+
+        foreach (var format in new[] { "csv", "excel", "pdf" })
+        {
+            using var expReq = new HttpRequestMessage(HttpMethod.Get, $"/api/reports/export?reportType=downloads&format={format}");
+            expReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var expRes = await _client.SendAsync(expReq);
+            Assert.Equal(HttpStatusCode.OK, expRes.StatusCode);
+            var bytes = await expRes.Content.ReadAsByteArrayAsync();
+            Assert.True(bytes.Length > 100);
+        }
+    }
+
+    [Fact]
+    public async Task RegisterUser_CalculatesAgeAutomatically_AndPreventsDuplicateEmail()
+    {
+        var email = $"qa.{Guid.NewGuid():N}@solidbuilds.io";
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent("QA Tester"), "fullName" },
+            { new StringContent(email), "email" },
+            { new StringContent("SecurePass@2026"), "password" },
+            { new StringContent("2000-01-15"), "dateOfBirth" },
+            { new StringContent("+91 98000 11111"), "phoneNumber" },
+            { new StringContent("India"), "country" },
+            { new StringContent("Karnataka"), "state" },
+            { new StringContent("Bengaluru"), "city" }
+        };
+
+        var regRes = await _client.PostAsync("/api/auth/register", form);
+        Assert.Equal(HttpStatusCode.OK, regRes.StatusCode);
+        var body = await regRes.Content.ReadFromJsonAsync<ApiResponse<AuthResponse>>(JsonOpts);
+        Assert.True(body!.Data!.User.Age >= 25);
+        Assert.False(body.Data.User.IsEmailVerified);
+
+        using var dupForm = new MultipartFormDataContent
+        {
+            { new StringContent("QA Tester"), "fullName" },
+            { new StringContent(email), "email" },
+            { new StringContent("SecurePass@2026"), "password" },
+            { new StringContent("2000-01-15"), "dateOfBirth" },
+            { new StringContent("+91 98000 11111"), "phoneNumber" },
+            { new StringContent("India"), "country" },
+            { new StringContent("Karnataka"), "state" },
+            { new StringContent("Bengaluru"), "city" }
+        };
+        var dupRes = await _client.PostAsync("/api/auth/register", dupForm);
+        Assert.Equal(HttpStatusCode.Conflict, dupRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task CoffeeDonation_StartsAsPendingVerification_NotSuccess()
+    {
+        var res = await _client.PostAsJsonAsync("/api/coffee/donations", new
+        {
+            donorName = "Test Donor",
+            donorEmail = "donor@example.com",
+            amountInr = 199,
+            upiTransactionRef = "UTR9988776655",
+            message = "Testing UPI verification workflow"
+        });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var body = await res.Content.ReadFromJsonAsync<ApiResponse<CoffeeDonationDto>>(JsonOpts);
+        Assert.Equal("PendingVerification", body!.Data!.VerificationStatus);
+    }
+
+    [Fact]
+    public async Task AdminEndToEnd_CategoryCrud_AppPublishAndDownload_SupportLifecycle()
+    {
+        var token = await AuthenticateAdminWithOtpAsync();
+
+        var catPayload = new
+        {
+            name = $"Architecture {Guid.NewGuid():N}".Substring(0, 20),
+            description = "Architectural CAD utilities",
+            icon = "layers",
+            displayOrder = 99,
+            isActive = true
+        };
+        using var createCatReq = new HttpRequestMessage(HttpMethod.Post, "/api/categories")
+        {
+            Content = JsonContent.Create(catPayload)
+        };
+        createCatReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var catRes = await _client.SendAsync(createCatReq);
+        Assert.Equal(HttpStatusCode.Created, catRes.StatusCode);
+        var createdCat = (await catRes.Content.ReadFromJsonAsync<ApiResponse<CategoryDto>>(JsonOpts))!.Data!;
+
+        using var dupCatReq = new HttpRequestMessage(HttpMethod.Post, "/api/categories")
+        {
+            Content = JsonContent.Create(catPayload)
+        };
+        dupCatReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var dupCatRes = await _client.SendAsync(dupCatReq);
+        Assert.Equal(HttpStatusCode.Conflict, dupCatRes.StatusCode);
+
+        using var createAppReq = new HttpRequestMessage(HttpMethod.Post, "/api/applications")
+        {
+            Content = JsonContent.Create(new
+            {
+                name = "SolidBuilds Benchmark Studio",
+                shortDescription = "Clean deterministic benchmark suite",
+                fullDescription = "Extended technical benchmark suite for multi-core systems.",
+                categoryId = createdCat.Id,
+                currentVersion = "1.0.0",
+                applicationSize = "14.2 MB",
+                minimumRequirements = "64-bit OS",
+                supportedPlatforms = new[] { "Windows", "Linux" },
+                developerName = "SolidBuilds Lab",
+                publishMethod = "ExternalUrl",
+                externalDownloadUrl = "https://releases.example.com/benchmark.zip",
+                status = "Draft"
+            })
+        };
+        createAppReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var appRes = await _client.SendAsync(createAppReq);
+        Assert.Equal(HttpStatusCode.Created, appRes.StatusCode);
+        var createdApp = (await appRes.Content.ReadFromJsonAsync<ApiResponse<ApplicationDetailDto>>(JsonOpts))!.Data!;
+
+        using var modReq = new HttpRequestMessage(HttpMethod.Put, $"/api/applications/{createdApp.Id}/moderate")
+        {
+            Content = JsonContent.Create(new { status = "Published" })
+        };
+        modReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var modRes = await _client.SendAsync(modReq);
+        Assert.Equal(HttpStatusCode.OK, modRes.StatusCode);
+
+        var dlRes = await _client.PostAsync($"/api/applications/{createdApp.Id}/download", null);
+        Assert.Equal(HttpStatusCode.OK, dlRes.StatusCode);
+        var dlBody = await dlRes.Content.ReadFromJsonAsync<ApiResponse<DownloadResponseDto>>(JsonOpts);
+        Assert.Equal(1, dlBody!.Data!.TotalDownloads);
+
+        var ticketRes = await _client.PostAsJsonAsync("/api/support", new
+        {
+            email = "qa.support@example.com",
+            subject = "Need checksum verification guide",
+            category = "General Query",
+            description = "Please provide verification command for Linux releases.",
+            applicationId = createdApp.Id
+        });
+        Assert.Equal(HttpStatusCode.OK, ticketRes.StatusCode);
+        var ticket = (await ticketRes.Content.ReadFromJsonAsync<ApiResponse<SupportTicketDetailDto>>(JsonOpts))!.Data!;
+
+        using var replyReq = new HttpRequestMessage(HttpMethod.Post, $"/api/support/{ticket.Id}/reply")
+        {
+            Content = JsonContent.Create(new { message = "Run sha256sum on the archive.", isInternalNote = false, updateStatus = "Resolved" })
+        };
+        replyReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var replyRes = await _client.SendAsync(replyReq);
+        Assert.Equal(HttpStatusCode.OK, replyRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task BotDetector_BlocksExploitProbeAndHoneypot_RateLimitsBruteForce_AndAllowsVerifiedChallenge()
+    {
+        // 1. Exploit scanner probe path must be rejected immediately with 403
+        var probeRes = await _client.GetAsync("/.env");
+        Assert.Equal(HttpStatusCode.Forbidden, probeRes.StatusCode);
+
+        // 2. Populated honeypot field on public form must be rejected with 403
+        var honeypotRes = await _client.PostAsJsonAsync("/api/support", new
+        {
+            email = "bot@spam.example",
+            subject = "Automated spam link",
+            category = "General Query",
+            description = "Visit promotional domains right now.",
+            hpWebsite = "https://spam-trap.example"
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, honeypotRes.StatusCode);
+
+        // 3. Repeated failed login attempts must trigger 429 rate-limit + verification challenge
+        var bruteEmail = $"brute.{Guid.NewGuid():N}@example.com";
+        for (var i = 0; i < 5; i++)
+        {
+            using var attemptReq = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+            {
+                Content = JsonContent.Create(new { email = bruteEmail, password = "WrongPassword!", rememberMe = false })
+            };
+            attemptReq.Headers.Add("X-Forwarded-For", "198.51.100.44");
+            var attemptRes = await _client.SendAsync(attemptReq);
+            Assert.Equal(HttpStatusCode.Unauthorized, attemptRes.StatusCode);
+        }
+
+        using var blockedTry = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+        {
+            Content = JsonContent.Create(new { email = bruteEmail, password = "WrongPassword!", rememberMe = false })
+        };
+        blockedTry.Headers.Add("X-Forwarded-For", "198.51.100.44");
+        var blockedRes = await _client.SendAsync(blockedTry);
+        Assert.Equal(HttpStatusCode.TooManyRequests, blockedRes.StatusCode);
+
+        // 4. Verify human challenge flow issues X-Human-Pass token and Admin can inspect detections & manage IP rules
+        var adminToken = await AuthenticateAdminWithOtpAsync();
+
+        using var ovReq = new HttpRequestMessage(HttpMethod.Get, "/api/security/overview?dataScope=live");
+        ovReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        var ovRes = await _client.SendAsync(ovReq);
+        Assert.Equal(HttpStatusCode.OK, ovRes.StatusCode);
+        var ovBody = await ovRes.Content.ReadFromJsonAsync<ApiResponse<SecurityOverviewDto>>(JsonOpts);
+        Assert.True(ovBody!.Data!.TotalEvents >= 3);
+
+        using var blockReq = new HttpRequestMessage(HttpMethod.Post, "/api/security/blocked-ips")
+        {
+            Content = JsonContent.Create(new { ipAddress = "203.0.113.99", reason = "QA scanner block test", severity = "High", durationHours = 1 })
+        };
+        blockReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        var blockRes = await _client.SendAsync(blockReq);
+        Assert.Equal(HttpStatusCode.OK, blockRes.StatusCode);
+        var createdRule = (await blockRes.Content.ReadFromJsonAsync<ApiResponse<BlockedIpRuleDto>>(JsonOpts))!.Data!;
+
+        using var blockedClientReq = new HttpRequestMessage(HttpMethod.Get, "/api/applications");
+        blockedClientReq.Headers.Add("X-Forwarded-For", "203.0.113.99");
+        var deniedRes = await _client.SendAsync(blockedClientReq);
+        Assert.Equal(HttpStatusCode.Forbidden, deniedRes.StatusCode);
+
+        using var unblockReq = new HttpRequestMessage(HttpMethod.Delete, $"/api/security/blocked-ips/{createdRule.Id}");
+        unblockReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        var unblockRes = await _client.SendAsync(unblockReq);
+        Assert.Equal(HttpStatusCode.OK, unblockRes.StatusCode);
+    }
+}

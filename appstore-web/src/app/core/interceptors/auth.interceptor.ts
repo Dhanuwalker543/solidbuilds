@@ -1,0 +1,92 @@
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { catchError, from, switchMap, throwError } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { AuthService } from '../auth/auth.service';
+import { BotChallengePayload } from '../models/api.models';
+import { BotGuardService } from '../services/bot-guard.service';
+import { ToastService } from '../services/toast.service';
+
+export const authInterceptor: HttpInterceptorFn = (req, next) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const toast = inject(ToastService);
+  const botGuard = inject(BotGuardService);
+
+  const isAdminRoute = router.url.startsWith('/admin');
+  const url = req.url;
+
+  const isAdminOnlyEndpoint =
+    url.startsWith('/api/analytics') && !url.includes('track-visit') ||
+    url.startsWith('/api/reports') ||
+    url.startsWith('/api/users') ||
+    url.startsWith('/api/security') && !url.includes('/challenge/') ||
+    url.startsWith('/api/media') ||
+    url.startsWith('/api/coffee/donations') && req.method !== 'POST' ||
+    (url === '/api/coffee' && req.method === 'PUT') ||
+    (url === '/api/settings' && req.method === 'PUT') ||
+    url.includes('/moderate') ||
+    (url.includes('/upload') && !url.includes('/profile/avatar') && !url.includes('/support/upload-attachment'));
+
+  const token =
+    isAdminRoute || isAdminOnlyEndpoint
+      ? auth.getAdminToken() ?? auth.getUserToken()
+      : auth.getUserToken() ?? auth.getAdminToken();
+
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const isPublicPost = req.method === 'POST' && !url.includes('/api/security/challenge');
+  if (isPublicPost) {
+    headers['X-Client-Signals'] = botGuard.buildClientSignalsHeader();
+  }
+
+  const humanPass = botGuard.getHumanPass();
+  if (humanPass) {
+    headers['X-Human-Pass'] = humanPass;
+  }
+
+  const apiBase = environment.apiBaseUrl.replace(/\/+$/, '');
+  const targetUrl = apiBase && url.startsWith('/api') ? `${apiBase}${url}` : url;
+
+  const cloned =
+    Object.keys(headers).length > 0 || targetUrl !== url
+      ? req.clone({
+          url: targetUrl,
+          setHeaders: Object.keys(headers).length > 0 ? headers : undefined,
+        })
+      : req;
+
+  return next(cloned).pipe(
+    catchError((err: HttpErrorResponse) => {
+      const botData = err.error?.data as
+        | { botDetected?: boolean; botChallengeRequired?: boolean; challenge?: BotChallengePayload }
+        | undefined;
+
+      if (err.status === 429 && botData?.botChallengeRequired && botData.challenge && !url.includes('/api/security/challenge')) {
+        return from(botGuard.promptChallenge(botData.challenge, err.error?.message || 'Please verify to continue.')).pipe(
+          switchMap((passed) => {
+            if (!passed) return throwError(() => err);
+            const refreshedPass = botGuard.getHumanPass();
+            const retryHeaders = refreshedPass ? { ...headers, 'X-Human-Pass': refreshedPass } : headers;
+            return next(req.clone({ setHeaders: retryHeaders }));
+          })
+        );
+      }
+
+      if (err.status === 403 && botData?.botDetected) {
+        toast.error('Security Check Blocked', err.error?.message || 'Automated or blocked request rejected.');
+      } else if (err.status === 401) {
+        if (isAdminRoute) {
+          auth.logoutAdmin();
+        }
+      } else if (err.status >= 500) {
+        toast.error('A server error occurred. Please try again shortly.');
+      }
+      return throwError(() => err);
+    })
+  );
+};

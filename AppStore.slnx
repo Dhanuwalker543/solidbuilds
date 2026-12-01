@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="AppStore.Api/AppStore.Api.csproj" />
+  <Project Path="AppStore.Application/AppStore.Application.csproj" />
+  <Project Path="AppStore.Domain/AppStore.Domain.csproj" />
+  <Project Path="AppStore.Infrastructure/AppStore.Infrastructure.csproj" />
+  <Project Path="AppStore.Tests/AppStore.Tests.csproj" />
+</Solution>
