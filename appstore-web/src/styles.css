@@ -17,6 +17,11 @@
   --glass-highlight: rgba(255, 255, 255, 0.78);
   --ambient-shadow: 0 20px 50px -18px rgba(24, 26, 27, 0.12), 0 4px 14px -4px rgba(24, 26, 27, 0.06);
   --ambient-shadow-hover: 0 28px 64px -20px rgba(24, 26, 27, 0.18), 0 8px 20px -6px rgba(24, 26, 27, 0.08);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 180ms;
+  --dur-base: 320ms;
+  --dur-slow: 560ms;
 }
 
 @layer base {
@@ -375,6 +380,57 @@
   .btn-pill-glass {
     transition: none !important;
   }
+  .clip-reveal {
+    clip-path: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* Monochrome Cursor Spotlight & Clip-Path Reveal */
+.spotlight-card {
+  position: relative;
+}
+
+.spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--spot-opacity, 0);
+  transition: opacity var(--dur-base) ease;
+  background: radial-gradient(
+    360px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(255, 255, 255, 0.22),
+    transparent 65%
+  );
+  z-index: 1;
+}
+
+[data-theme='dark'] .spotlight-card::before {
+  background: radial-gradient(
+    380px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(255, 255, 255, 0.075),
+    transparent 65%
+  );
+}
+
+.clip-reveal {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  clip-path: inset(0 0 8% 0);
+  transition:
+    opacity var(--dur-slow) var(--ease-editorial),
+    transform var(--dur-slow) var(--ease-editorial),
+    clip-path var(--dur-slow) var(--ease-editorial);
+}
+
+.clip-reveal.is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  clip-path: inset(0 0 0 0);
 }
 
 /* ============================================================

@@ -55,10 +55,12 @@ export class ScrollRevealDirective implements OnInit, OnDestroy {
   selector: '[appArcScroll]',
   standalone: true,
 })
-export class ArcScrollDirective implements OnInit {
+export class ArcScrollDirective implements OnInit, OnDestroy {
   private readonly el = inject(ElementRef<HTMLElement>);
   private readonly renderer = inject(Renderer2);
   private reducedMotion = false;
+  private isVisible = true;
+  private observer?: IntersectionObserver;
 
   @Input() arcRadius = 26;
   @Input() arcAngleOffset = 0;
@@ -66,17 +68,28 @@ export class ArcScrollDirective implements OnInit {
 
   ngOnInit(): void {
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (this.reducedMotion || window.innerWidth < 768) return;
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      this.observer = new IntersectionObserver(
+        (entries) => {
+          this.isVisible = entries.some((e) => e.isIntersecting);
+        },
+        { rootMargin: '120px 0px' }
+      );
+      this.observer.observe(this.el.nativeElement);
+    }
     this.updateTransform();
   }
 
   @HostListener('window:scroll')
   onWindowScroll(): void {
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || !this.isVisible || window.innerWidth < 768) return;
     requestAnimationFrame(() => this.updateTransform());
   }
 
   private updateTransform(): void {
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || !this.isVisible || window.innerWidth < 768) return;
     const rect = this.el.nativeElement.getBoundingClientRect();
     const viewportCenter = window.innerHeight * 0.5;
     const progress = (rect.top + rect.height * 0.5 - viewportCenter) / window.innerHeight;
@@ -86,6 +99,10 @@ export class ArcScrollDirective implements OnInit {
     const y = (1 - Math.cos(angle)) * (this.arcRadius * 0.55);
     const deg = clamped * 18 * this.arcRotateFactor * 20;
     this.renderer.setStyle(this.el.nativeElement, 'transform', `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${deg.toFixed(2)}deg)`);
+  }
+
+  ngOnDestroy(): void {
+    this.observer?.disconnect();
   }
 }
 
@@ -135,5 +152,114 @@ export class AnimatedCounterDirective implements OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.rafId) cancelAnimationFrame(this.rafId);
+  }
+}
+
+@Directive({
+  selector: '[appMagnetic]',
+  standalone: true,
+})
+export class MagneticDirective implements OnInit {
+  private readonly el = inject(ElementRef<HTMLElement>);
+  private readonly renderer = inject(Renderer2);
+  private enabled = false;
+
+  @Input() magneticStrength = 0.16;
+
+  ngOnInit(): void {
+    this.enabled =
+      typeof window !== 'undefined' &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      window.matchMedia('(pointer: fine)').matches;
+    if (this.enabled) {
+      this.renderer.setStyle(this.el.nativeElement, 'transition', 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)');
+    }
+  }
+
+  @HostListener('mousemove', ['$event'])
+  onMouseMove(e: MouseEvent): void {
+    if (!this.enabled) return;
+    const rect = this.el.nativeElement.getBoundingClientRect();
+    const dx = Math.max(-6, Math.min(6, (e.clientX - (rect.left + rect.width * 0.5)) * this.magneticStrength));
+    const dy = Math.max(-5, Math.min(5, (e.clientY - (rect.top + rect.height * 0.5)) * this.magneticStrength));
+    this.renderer.setStyle(this.el.nativeElement, 'transform', `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`);
+  }
+
+  @HostListener('mouseleave')
+  onMouseLeave(): void {
+    if (!this.enabled) return;
+    this.renderer.setStyle(this.el.nativeElement, 'transform', 'translate3d(0, 0, 0)');
+  }
+}
+
+@Directive({
+  selector: '[appCursorSpotlight]',
+  standalone: true,
+})
+export class CursorSpotlightDirective implements OnInit {
+  private readonly el = inject(ElementRef<HTMLElement>);
+  private readonly renderer = inject(Renderer2);
+  private enabled = false;
+
+  ngOnInit(): void {
+    this.enabled =
+      typeof window !== 'undefined' &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      window.matchMedia('(pointer: fine)').matches;
+    this.renderer.addClass(this.el.nativeElement, 'spotlight-card');
+  }
+
+  @HostListener('mousemove', ['$event'])
+  onMouseMove(e: MouseEvent): void {
+    if (!this.enabled) return;
+    const rect = this.el.nativeElement.getBoundingClientRect();
+    const x = `${(e.clientX - rect.left).toFixed(0)}px`;
+    const y = `${(e.clientY - rect.top).toFixed(0)}px`;
+    this.el.nativeElement.style.setProperty('--spot-x', x);
+    this.el.nativeElement.style.setProperty('--spot-y', y);
+    this.renderer.setStyle(this.el.nativeElement, '--spot-opacity', '1');
+  }
+
+  @HostListener('mouseleave')
+  onMouseLeave(): void {
+    if (!this.enabled) return;
+    this.el.nativeElement.style.setProperty('--spot-opacity', '0');
+  }
+}
+
+@Directive({
+  selector: '[appClipReveal]',
+  standalone: true,
+})
+export class ClipRevealDirective implements OnInit, OnDestroy {
+  private readonly el = inject(ElementRef<HTMLElement>);
+  private readonly renderer = inject(Renderer2);
+  private observer?: IntersectionObserver;
+
+  ngOnInit(): void {
+    const node = this.el.nativeElement;
+    this.renderer.addClass(node, 'clip-reveal');
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || typeof IntersectionObserver === 'undefined') {
+      this.renderer.addClass(node, 'is-revealed');
+      return;
+    }
+
+    this.observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            this.renderer.addClass(node, 'is-revealed');
+            this.observer?.unobserve(node);
+          }
+        }
+      },
+      { threshold: 0.06 }
+    );
+    this.observer.observe(node);
+  }
+
+  ngOnDestroy(): void {
+    this.observer?.disconnect();
   }
 }

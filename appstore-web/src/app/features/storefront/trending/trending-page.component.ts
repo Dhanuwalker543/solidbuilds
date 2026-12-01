@@ -6,12 +6,13 @@ import { StoreApiService } from '../../../core/services/store-api.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { GlassAppCardComponent } from '../../../shared/components/glass-app-card.component';
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-card.component';
+import { CursorSpotlightDirective, ScrollRevealDirective } from '../../../shared/directives/motion.directives';
 import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
 
 @Component({
   selector: 'app-trending-page',
   standalone: true,
-  imports: [RouterLink, GlassAppCardComponent, SkeletonLoaderComponent, CompactNumberPipe],
+  imports: [RouterLink, GlassAppCardComponent, SkeletonLoaderComponent, CursorSpotlightDirective, ScrollRevealDirective, CompactNumberPipe],
   template: `
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-12">
       <div class="max-w-2xl space-y-3">
@@ -31,13 +32,21 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
         </div>
       } @else {
         <!-- Ranked Leaderboard Strip -->
-        <section class="glass-surface rounded-3xl p-6 sm:p-8 space-y-4">
-          <h2 class="text-lg font-semibold text-[#181A1B]">Top Adopted Leaderboard</h2>
+        <section appCursorSpotlight class="glass-surface rounded-3xl p-6 sm:p-8 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-semibold text-[#181A1B]">Top Adopted Leaderboard</h2>
+            <span class="text-[11px] font-mono uppercase tracking-wider text-[#454849]">Ranked by Velocity</span>
+          </div>
           <div class="divide-y divide-[#D9DADB]/70">
             @for (app of leaderboard(); track app.id; let idx = $index) {
-              <div class="py-3 sm:py-3.5 flex items-center justify-between gap-3 sm:gap-4">
+              <div appScrollReveal [revealDelay]="idx * 40" class="py-3 sm:py-3.5 flex items-center justify-between gap-3 sm:gap-4">
                 <div class="flex items-center gap-2.5 sm:gap-4 min-w-0">
-                  <span class="circle-index !w-7 !h-7 sm:!w-9 sm:!h-9">{{ (idx + 1).toString().padStart(2, '0') }}</span>
+                  <span
+                    class="circle-index !w-7 !h-7 sm:!w-9 sm:!h-9"
+                    [class]="idx < 3 ? '!bg-[#181A1B] !text-[#F4F4F1] !border-[#181A1B]' : ''"
+                  >
+                    {{ (idx + 1).toString().padStart(2, '0') }}
+                  </span>
                   <img [src]="app.logoUrl" [alt]="app.name" class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl object-cover shrink-0 bg-[#E8E9E7]" />
                   <div class="min-w-0">
                     <a [routerLink]="['/applications', app.id]" class="text-xs sm:text-sm font-semibold text-[#181A1B] hover:underline truncate block">

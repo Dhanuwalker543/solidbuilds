@@ -15,6 +15,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { AppIconComponent } from '../../../shared/components/app-icon.component';
 import { GlassAppCardComponent } from '../../../shared/components/glass-app-card.component';
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-card.component';
+import { ClipRevealDirective, MagneticDirective } from '../../../shared/directives/motion.directives';
 import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
 
 @Component({
@@ -28,6 +29,8 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
     AppIconComponent,
     GlassAppCardComponent,
     SkeletonLoaderComponent,
+    ClipRevealDirective,
+    MagneticDirective,
     CompactNumberPipe,
   ],
   template: `
@@ -45,7 +48,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
         </div>
 
         <!-- Hero Card -->
-        <section class="glass-card overflow-hidden">
+        <section appClipReveal class="glass-card overflow-hidden">
           @if (item.bannerUrl) {
             <div class="h-36 sm:h-64 w-full bg-[#E8E9E7] border-b border-[#D9DADB] overflow-hidden">
               <img [src]="item.bannerUrl" [alt]="item.name + ' banner'" class="w-full h-full object-cover" />
@@ -80,7 +83,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
 
             <!-- Download CTA & Metrics -->
             <div class="flex flex-col sm:items-end gap-3 shrink-0">
-              <button type="button" (click)="triggerDownload()" [disabled]="downloading()" class="btn-pill-primary !px-8 !py-3.5">
+              <button type="button" appMagnetic (click)="triggerDownload()" [disabled]="downloading()" class="btn-pill-primary !px-8 !py-3.5">
                 <app-icon name="download" [size]="16"></app-icon>
                 <span>{{ downloading() ? 'Preparing Package...' : 'Download v' + item.currentVersion }}</span>
               </button>
@@ -167,8 +170,8 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
             </div>
           </div>
 
-          <!-- Technical Specifications Sidebar -->
-          <aside class="lg:col-span-4 space-y-6">
+          <!-- Technical Specifications Sidebar (Split-Screen Pinned) -->
+          <aside class="lg:col-span-4 space-y-6 lg:sticky lg:top-24 lg:self-start">
             <div class="glass-surface rounded-3xl p-6 space-y-5">
               <h3 class="text-base font-semibold text-[#181A1B]">Technical Specifications</h3>
               <dl class="space-y-4 text-xs">

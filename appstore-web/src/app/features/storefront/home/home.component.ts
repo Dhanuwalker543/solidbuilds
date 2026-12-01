@@ -11,7 +11,7 @@ import { CoffeeWidgetComponent } from '../../../shared/components/coffee-widget.
 import { GlassAppCardComponent } from '../../../shared/components/glass-app-card.component';
 import { SearchSuggestionsComponent } from '../../../shared/components/search-suggestions.component';
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-card.component';
-import { ArcScrollDirective, ScrollRevealDirective } from '../../../shared/directives/motion.directives';
+import { ArcScrollDirective, CursorSpotlightDirective, MagneticDirective, ScrollRevealDirective } from '../../../shared/directives/motion.directives';
 import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
 
 @Component({
@@ -27,6 +27,8 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
     CoffeeWidgetComponent,
     ScrollRevealDirective,
     ArcScrollDirective,
+    MagneticDirective,
+    CursorSpotlightDirective,
     CompactNumberPipe,
   ],
   template: `
@@ -83,7 +85,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                   <button type="submit" class="btn-pill-glass !py-2 sm:!py-2.5 !px-4 sm:!px-5 !text-xs flex-1 sm:flex-none">
                     Search
                   </button>
-                  <a routerLink="/applications" class="btn-pill-primary !py-2 sm:!py-2.5 !px-4 sm:!px-5 !text-xs flex-1 sm:flex-none">
+                  <a routerLink="/applications" appMagnetic class="btn-pill-primary !py-2 sm:!py-2.5 !px-4 sm:!px-5 !text-xs flex-1 sm:flex-none">
                     <span>Explore Applications</span>
                     <app-icon name="arrow-right" [size]="13"></app-icon>
                   </a>
@@ -123,7 +125,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
             @if (loading()) {
               <app-skeleton-loader variant="card"></app-skeleton-loader>
             } @else if (activeSpotlight(); as spot) {
-              <div class="glass-card-dark p-5 sm:p-7 md:p-8 relative overflow-hidden metallic-sheen">
+              <div appCursorSpotlight class="glass-card-dark p-5 sm:p-7 md:p-8 relative overflow-hidden metallic-sheen">
                 <div class="flex items-center justify-between gap-3 mb-4 sm:mb-6">
                   <span class="px-2.5 sm:px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-mono uppercase tracking-wider bg-white/10 text-[#D9DADB] border border-white/15">
                     Featured Release
