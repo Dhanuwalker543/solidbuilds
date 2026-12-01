@@ -540,6 +540,28 @@
   background: radial-gradient(circle at 100% 100%, transparent 18px, #121415 18.5px);
 }
 
+/* Smooth App-to-Detail View Transitions Morphing */
+::view-transition-group(*),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-group(sb-selected-app) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 60;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0ms !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kinetic-track {
     animation: none !important;

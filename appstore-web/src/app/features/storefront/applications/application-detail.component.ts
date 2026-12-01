@@ -48,7 +48,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
         </div>
 
         <!-- Hero Card: Gradual Blur Banner OR App Logo Colour Smudge Header (Pinterest / Daily Planner Style) -->
-        <section appClipReveal class="glass-card overflow-hidden">
+        <section appClipReveal style="view-transition-name: sb-selected-app" class="glass-card overflow-hidden">
           <div class="relative h-52 sm:h-72 w-full bg-[#141517] overflow-hidden flex items-end">
             @if (item.bannerUrl) {
               <img [src]="item.bannerUrl" [alt]="item.name + ' banner'" class="absolute inset-0 w-full h-full object-cover" />

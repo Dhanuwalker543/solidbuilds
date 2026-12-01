@@ -217,15 +217,18 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
           }
         </div>
 
-        <!-- Desktop: Apple Today Poster Cards (Image Backdrop + Frosted Footer Overlay) -->
+        <!-- Desktop: Balanced Apple Today Bento (100% Full Width, Zero Empty Spaces) -->
         @if (featuredApps().length > 0) {
-          <div class="hidden md:grid md:grid-cols-3 gap-6">
-            @for (app of featuredApps().slice(0, 3); track app.id; let idx = $index) {
+          <div class="hidden md:grid md:grid-cols-12 gap-5">
+            @for (app of featuredApps().slice(0, 4); track app.id; let idx = $index) {
               <article
                 [routerLink]="['/applications', app.id]"
+                (pointerdown)="selectedTransitionAppId.set(app.id)"
+                (click)="selectedTransitionAppId.set(app.id)"
+                [style.view-transition-name]="selectedTransitionAppId() === app.id ? 'sb-selected-app' : null"
                 appCursorSpotlight
-                [class.md:col-span-2]="idx === 0"
-                class="relative rounded-3xl overflow-hidden border border-[#C5C8C7]/70 h-80 flex flex-col justify-end cursor-pointer group shadow-lg bg-[#141517]"
+                [class]="featuredBentoClass(featuredApps().slice(0, 4).length, idx)"
+                class="relative rounded-3xl overflow-hidden border border-[#C5C8C7]/70 flex flex-col justify-end cursor-pointer group shadow-lg bg-[#141517]"
               >
                 @if (app.bannerUrl) {
                   <img [src]="app.bannerUrl" [alt]="app.name" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" loading="lazy" />
@@ -468,6 +471,17 @@ export class HomeComponent implements OnInit {
     return Array.from(map.values()).slice(0, 12);
   });
   readonly spotlightIndex = signal(0);
+  readonly selectedTransitionAppId = signal<number | null>(null);
+
+  featuredBentoClass(total: number, index: number): string {
+    if (total === 1) return 'md:col-span-12 h-80';
+    if (total === 2) return 'md:col-span-6 h-80';
+    if (total === 3) {
+      if (index === 0) return 'md:col-span-7 md:row-span-2 min-h-[24rem]';
+      return 'md:col-span-5 h-44 sm:h-[11.35rem]';
+    }
+    return index === 0 || index === 3 ? 'md:col-span-7 h-76' : 'md:col-span-5 h-76';
+  }
   readonly heroSuggestionsOpen = signal(false);
   readonly heroSuggestionsLoading = signal(false);
   readonly heroSuggestions = signal<ApplicationSummary[]>([]);

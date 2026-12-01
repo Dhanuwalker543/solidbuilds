@@ -12,6 +12,9 @@ import { AppIconComponent } from './app-icon.component';
     <!-- Mobile View (< md): Compact Icon + Title + Rating Tile matching mobile store reference -->
     <a
       [routerLink]="['/applications', app.id]"
+      (pointerdown)="selectedTransition.set(true)"
+      (click)="selectedTransition.set(true)"
+      [style.view-transition-name]="selectedTransition() ? 'sb-selected-app' : null"
       [class]="mobileFluid
         ? 'flex md:hidden flex-col items-start w-full group'
         : 'flex md:hidden flex-col items-start w-[88px] shrink-0 snap-start group'"
@@ -42,6 +45,9 @@ import { AppIconComponent } from './app-icon.component';
     <!-- Desktop / Tablet View (md+): Visual Artwork Glass Card -->
     <article
       [routerLink]="['/applications', app.id]"
+      (pointerdown)="selectedTransition.set(true)"
+      (click)="selectedTransition.set(true)"
+      [style.view-transition-name]="selectedTransition() ? 'sb-selected-app' : null"
       class="hidden md:flex glass-card flex-col justify-between h-full group relative overflow-hidden cursor-pointer"
     >
       <!-- Top Vignette Artwork Strip (Gradual Blur Banner OR Diffused Logo Colour Smudge) -->
@@ -121,6 +127,7 @@ export class GlassAppCardComponent {
   @Output() downloadRequested = new EventEmitter<ApplicationSummary>();
 
   readonly downloading = signal(false);
+  readonly selectedTransition = signal(false);
 
   onDownload(): void {
     this.downloading.set(true);
