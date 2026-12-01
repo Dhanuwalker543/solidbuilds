@@ -39,18 +39,33 @@ import { AppIconComponent } from './app-icon.component';
       </div>
     </a>
 
-    <!-- Desktop / Tablet View (md+): Precision Industrial Glass Card -->
+    <!-- Desktop / Tablet View (md+): Visual Artwork Glass Card -->
     <article
       [routerLink]="['/applications', app.id]"
-      class="hidden md:flex glass-card p-5 flex-col justify-between h-full group relative overflow-hidden cursor-pointer"
+      class="hidden md:flex glass-card flex-col justify-between h-full group relative overflow-hidden cursor-pointer"
     >
-      <!-- Subtle specular hairline -->
-      <div class="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
+      <!-- Top Artwork Strip -->
+      <div class="relative h-24 w-full bg-[#E8E9E7] border-b border-[#D9DADB]/70 overflow-hidden shrink-0">
+        @if (app.bannerUrl) {
+          <img
+            [src]="app.bannerUrl"
+            [alt]="app.name"
+            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            loading="lazy"
+          />
+        } @else {
+          <div class="w-full h-full swiss-grid-bg opacity-80"></div>
+        }
+        <span class="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#181A1B]/75 backdrop-blur-md text-[10px] font-mono text-[#F4F4F1]">
+          <app-icon name="star" [size]="10" [filled]="true"></app-icon>
+          {{ app.averageRating > 0 ? app.averageRating.toFixed(1) : 'New' }}
+        </span>
+      </div>
 
-      <div>
-        <div class="flex items-start justify-between gap-3 mb-4">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-13 h-13 rounded-2xl p-0.5 bg-[#E8E9E7] border border-[#C5C8C7]/70 shadow-xs shrink-0 overflow-hidden">
+      <div class="p-5 -mt-8 relative z-10 flex-1 flex flex-col justify-between">
+        <div>
+          <div class="flex items-end gap-3 mb-3">
+            <div class="w-14 h-14 rounded-2xl p-0.5 bg-white shadow-md border border-[#C5C8C7]/80 shrink-0 overflow-hidden">
               <img
                 [src]="app.logoUrl"
                 [alt]="app.name"
@@ -58,60 +73,36 @@ import { AppIconComponent } from './app-icon.component';
                 loading="lazy"
               />
             </div>
-            <div class="min-w-0">
+            <div class="min-w-0 pb-0.5">
               <span class="text-[10px] font-mono uppercase tracking-[0.14em] text-[#454849] block truncate">
                 {{ app.categoryName }}
               </span>
-              <h3 class="mt-0.5 text-base font-semibold tracking-tight text-[#181A1B] truncate">
+              <h3 class="text-base font-semibold tracking-tight text-[#181A1B] truncate">
                 {{ app.name }}
               </h3>
             </div>
           </div>
 
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/75 border border-[#D9DADB] text-[11px] font-mono font-medium text-[#181A1B] shrink-0">
-            <app-icon name="star" [size]="11" [filled]="true"></app-icon>
-            {{ app.averageRating > 0 ? app.averageRating.toFixed(1) : 'New' }}
-          </span>
+          <p class="text-xs leading-relaxed text-[#454849] line-clamp-2 min-h-[2.35rem]">
+            {{ app.shortDescription }}
+          </p>
         </div>
 
-        <p class="text-xs leading-relaxed text-[#454849] line-clamp-2 min-h-[2.35rem]">
-          {{ app.shortDescription }}
-        </p>
-
-        <div class="mt-4 pt-3.5 border-t border-[#D9DADB]/70 grid grid-cols-3 gap-2 text-[11px]">
-          <div>
-            <span class="block text-[9px] font-mono uppercase tracking-wider text-[#A8AAA7]">Ver</span>
-            <span class="font-mono font-medium text-[#252728]">v{{ app.currentVersion }}</span>
+        <div class="mt-4 pt-3.5 border-t border-[#D9DADB]/70 flex items-center justify-between gap-2">
+          <div class="font-mono text-[11px] text-[#454849] truncate">
+            <span>v{{ app.currentVersion }}</span>
+            <span class="mx-1.5 text-[#A8AAA7]">&middot;</span>
+            <span>{{ app.totalDownloads | compactNumber }}</span>
           </div>
-          <div>
-            <span class="block text-[9px] font-mono uppercase tracking-wider text-[#A8AAA7]">Size</span>
-            <span class="font-mono font-medium text-[#252728]">{{ app.applicationSize }}</span>
-          </div>
-          <div class="text-right">
-            <span class="block text-[9px] font-mono uppercase tracking-wider text-[#A8AAA7]">DL</span>
-            <span class="font-mono font-medium text-[#252728]">{{ app.totalDownloads | compactNumber }}</span>
-          </div>
+          <button
+            type="button"
+            (click)="$event.stopPropagation(); onDownload()"
+            [disabled]="downloading()"
+            class="btn-pill-primary !py-1.5 !px-3.5 !text-[11px] shrink-0"
+          >
+            {{ downloading() ? '...' : 'Get' }}
+          </button>
         </div>
-      </div>
-
-      <div class="mt-5 flex items-center gap-2">
-        <button
-          type="button"
-          (click)="$event.stopPropagation(); onDownload()"
-          [disabled]="downloading()"
-          class="btn-pill-primary flex-1 !py-2 !text-xs"
-        >
-          <app-icon name="download" [size]="13"></app-icon>
-          <span>{{ downloading() ? 'Preparing...' : 'Get Release' }}</span>
-        </button>
-        <a
-          [routerLink]="['/applications', app.id]"
-          (click)="$event.stopPropagation()"
-          class="w-9 h-9 rounded-full border border-[#C5C8C7] bg-white/65 hover:bg-white flex items-center justify-center text-[#181A1B] shrink-0 transition-colors"
-          aria-label="Inspect application"
-        >
-          <app-icon name="arrow-right" [size]="14"></app-icon>
-        </a>
       </div>
     </article>
   `,

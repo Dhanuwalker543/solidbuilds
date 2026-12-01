@@ -16,42 +16,48 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
   imports: [FormsModule, RouterOutlet, RouterLink, RouterLinkActive, AppIconComponent, SearchSuggestionsComponent],
   template: `
     <div class="min-h-screen flex flex-col ambient-field text-[#252728]">
-      <!-- Floating Glass Pill Navigation -->
-      <header class="sticky top-2.5 sm:top-4 z-40 px-3 sm:px-6 lg:px-8">
-        <div class="max-w-7xl mx-auto glass-nav-pill px-3.5 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between gap-3 sm:gap-4">
+      <!-- Architectural Edge-to-Edge Frosted Top Bar -->
+      <header class="sticky top-0 z-40 border-b border-[#D9DADB]/80 bg-[#F4F4F1]/80 backdrop-blur-xl transition-colors">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-4">
           <!-- Brand Mark -->
-          <a routerLink="/" class="flex items-center gap-2.5 sm:gap-3 shrink-0 group">
-            <div class="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#181A1B] text-[#F4F4F1] flex items-center justify-center relative overflow-hidden shadow-sm">
-              <div class="w-5 h-5 sm:w-6 sm:h-6 rounded-full border border-[#C5C8C7]/60 flex items-center justify-center text-[9px] sm:text-[10px] font-mono tracking-wider">
-                SB
-              </div>
+          <a routerLink="/" class="flex items-center gap-3 shrink-0 group">
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#181A1B] text-[#F4F4F1] flex items-center justify-center font-mono text-xs font-semibold tracking-tight shadow-sm group-hover:scale-105 transition-transform">
+              SB
             </div>
-            <div class="leading-tight">
-              <span class="block text-xs sm:text-sm font-semibold tracking-tight text-[#181A1B]">SolidBuilds</span>
-              <span class="block text-[9px] sm:text-[10px] uppercase tracking-[0.18em] sm:tracking-[0.2em] text-[#454849]">AppStore</span>
+            <div class="leading-none">
+              <span class="block text-sm sm:text-[15px] font-semibold tracking-tight text-[#181A1B]">SolidBuilds</span>
+              <span class="block text-[9px] font-mono uppercase tracking-[0.22em] text-[#454849] mt-0.5">Verified Store</span>
             </div>
           </a>
 
-          <!-- Desktop Nav Links -->
-          <nav class="hidden lg:flex items-center gap-1" aria-label="Public navigation">
+          <!-- Segmented Swiss Desktop Nav -->
+          <nav class="hidden lg:flex items-center gap-0.5 p-1 rounded-full bg-[#E8E9E7]/80 border border-[#C5C8C7]/60" aria-label="Public navigation">
             @for (item of navItems; track item.path) {
               <a
                 [routerLink]="item.path"
-                routerLinkActive="bg-[#181A1B] text-[#F4F4F1] shadow-sm"
+                routerLinkActive="bg-[#181A1B] text-[#F4F4F1] shadow-xs"
                 [routerLinkActiveOptions]="{ exact: item.exact }"
-                class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#454849] hover:text-[#181A1B] hover:bg-white/60 transition-all"
+                class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#454849] hover:text-[#181A1B] transition-all"
               >
                 {{ item.label }}
               </a>
             }
           </nav>
 
-          <!-- Auth Actions + Theme & Radial Quick Menu -->
+          <!-- Auth Actions + Quick Search + Theme -->
           <div class="flex items-center gap-2">
+            <a
+              routerLink="/applications"
+              class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/70 border border-[#C5C8C7] text-xs text-[#454849] hover:text-[#181A1B] hover:bg-white transition-all"
+            >
+              <app-icon name="search" [size]="13"></app-icon>
+              <span>Browse</span>
+            </a>
+
             <button
               type="button"
               (click)="theme.toggle()"
-              class="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-[#C5C8C7] bg-white/65 inline-flex items-center justify-center text-[#252728] hover:bg-white transition-all cursor-pointer"
+              class="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-[#C5C8C7] bg-white/70 inline-flex items-center justify-center text-[#252728] hover:bg-white transition-all cursor-pointer"
               [title]="theme.mode() === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'"
               aria-label="Toggle color theme"
             >
@@ -62,11 +68,11 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
             <button
               type="button"
               (click)="radialMenuOpen.set(!radialMenuOpen())"
-              class="hidden sm:inline-flex w-9 h-9 rounded-full border border-[#C5C8C7] bg-white/65 items-center justify-center text-[#252728] hover:bg-white transition-all cursor-pointer"
-              title="Circular Navigation Dial"
+              class="hidden sm:inline-flex w-9 h-9 rounded-full border border-[#C5C8C7] bg-white/70 items-center justify-center text-[#252728] hover:bg-white transition-all cursor-pointer"
+              title="Orbital Navigation Dial"
               aria-label="Toggle circular navigation dial"
             >
-              <app-icon name="compass" [size]="16"></app-icon>
+              <app-icon name="compass" [size]="15"></app-icon>
             </button>
 
             @if (auth.isUserAuthenticated()) {
