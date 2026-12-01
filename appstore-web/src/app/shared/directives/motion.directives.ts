@@ -301,3 +301,56 @@ export class GsapHeroDirective implements OnInit {
     }
   }
 }
+
+@Directive({
+  selector: '[appGsapScroll]',
+  standalone: true,
+})
+export class GsapScrollDirective implements OnInit, OnDestroy {
+  private readonly el = inject(ElementRef<HTMLElement>);
+  private triggerInstance?: { kill: () => void };
+
+  @Input() scrollY = 18;
+
+  async ngOnInit(): Promise<void> {
+    if (
+      typeof window === 'undefined' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      window.innerWidth < 768
+    ) {
+      return;
+    }
+
+    try {
+      const [{ gsap }, { ScrollTrigger }] = await Promise.all([
+        import('gsap'),
+        import('gsap/ScrollTrigger'),
+      ]);
+      gsap.registerPlugin(ScrollTrigger);
+
+      const tween = gsap.fromTo(
+        this.el.nativeElement,
+        { y: this.scrollY, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.6,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: this.el.nativeElement,
+            start: 'top 88%',
+            once: true,
+          },
+        }
+      );
+      this.triggerInstance = tween.scrollTrigger;
+    } catch {
+      // Fallback gracefully
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.triggerInstance?.kill();
+  }
+}

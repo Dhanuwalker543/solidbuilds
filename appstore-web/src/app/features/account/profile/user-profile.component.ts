@@ -13,16 +13,17 @@ import {
   UserProfile,
 } from '../../../core/models/api.models';
 import { AppIconComponent } from '../../../shared/components/app-icon.component';
+import { ClipRevealDirective, CursorSpotlightDirective } from '../../../shared/directives/motion.directives';
 
 @Component({
   selector: 'app-user-profile',
   standalone: true,
-  imports: [DatePipe, FormsModule, ReactiveFormsModule, RouterLink, AppIconComponent],
+  imports: [DatePipe, FormsModule, ReactiveFormsModule, RouterLink, AppIconComponent, ClipRevealDirective, CursorSpotlightDirective],
   template: `
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-8">
       @if (profile(); as user) {
         <!-- Profile Banner Card -->
-        <div class="glass-card p-7 sm:p-9 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div appClipReveal appCursorSpotlight class="glass-card p-6 sm:p-9 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div class="flex items-center gap-5">
             <label class="relative cursor-pointer group shrink-0">
               <div class="w-20 h-20 rounded-full overflow-hidden border-2 border-[#C5C8C7] bg-[#E8E9E7] flex items-center justify-center">

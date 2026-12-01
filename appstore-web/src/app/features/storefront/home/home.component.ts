@@ -7,11 +7,12 @@ import { ApplicationSummary, CategoryDto } from '../../../core/models/api.models
 import { StoreApiService } from '../../../core/services/store-api.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { AppIconComponent } from '../../../shared/components/app-icon.component';
+import { AmbientParticlesComponent } from '../../../shared/components/ambient-particles.component';
 import { CoffeeWidgetComponent } from '../../../shared/components/coffee-widget.component';
 import { GlassAppCardComponent } from '../../../shared/components/glass-app-card.component';
 import { SearchSuggestionsComponent } from '../../../shared/components/search-suggestions.component';
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-card.component';
-import { ArcScrollDirective, ClipRevealDirective, CursorSpotlightDirective, GsapHeroDirective, MagneticDirective, ScrollRevealDirective } from '../../../shared/directives/motion.directives';
+import { ArcScrollDirective, ClipRevealDirective, CursorSpotlightDirective, GsapHeroDirective, GsapScrollDirective, MagneticDirective, ScrollRevealDirective } from '../../../shared/directives/motion.directives';
 import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
 
 @Component({
@@ -21,6 +22,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
     FormsModule,
     RouterLink,
     AppIconComponent,
+    AmbientParticlesComponent,
     GlassAppCardComponent,
     SearchSuggestionsComponent,
     SkeletonLoaderComponent,
@@ -28,14 +30,16 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
     ScrollRevealDirective,
     ArcScrollDirective,
     GsapHeroDirective,
+    GsapScrollDirective,
     ClipRevealDirective,
     MagneticDirective,
     CursorSpotlightDirective,
     CompactNumberPipe,
   ],
   template: `
-    <!-- 01. ASYMMETRIC EDITORIAL HERO + BENTO SPOTLIGHT -->
+    <!-- 01. ASYMMETRIC EDITORIAL HERO + AMBIENT PARTICLE FIELD + BENTO SPOTLIGHT -->
     <section class="relative overflow-hidden pt-8 pb-12 sm:pt-14 sm:pb-20 md:pt-20 md:pb-24">
+      <app-ambient-particles></app-ambient-particles>
       <div class="pointer-events-none absolute -top-24 -right-24 w-[320px] h-[320px] sm:w-[540px] sm:h-[540px] md:w-[680px] md:h-[680px] opacity-75">
         <div class="metallic-ring-thick w-full h-full"></div>
         <div class="metallic-ring absolute inset-12 sm:inset-18"></div>
@@ -212,6 +216,14 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
       </div>
     </section>
 
+    <!-- KINETIC SWISS HAIRLINE TICKER -->
+    <div class="border-y border-[#D9DADB]/80 bg-[#E8E9E7]/45 overflow-hidden py-2.5 mb-10 sm:mb-14">
+      <div class="kinetic-track font-mono text-[11px] uppercase tracking-[0.22em] text-[#454849] gap-8">
+        <span>SHA-256 VERIFIED BINARIES &nbsp;·&nbsp; ZERO BUNDLED ADWARE &nbsp;·&nbsp; WINDOWS / MACOS / LINUX / IOS / ANDROID / WEB &nbsp;·&nbsp; SOLIDBUILDS MARKETPLACE &nbsp;·&nbsp;</span>
+        <span aria-hidden="true">SHA-256 VERIFIED BINARIES &nbsp;·&nbsp; ZERO BUNDLED ADWARE &nbsp;·&nbsp; WINDOWS / MACOS / LINUX / IOS / ANDROID / WEB &nbsp;·&nbsp; SOLIDBUILDS MARKETPLACE &nbsp;·&nbsp;</span>
+      </div>
+    </div>
+
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14 sm:space-y-24 pb-12 sm:pb-16">
       <!-- 02. FEATURED APPLICATIONS — BENTO GALLERY -->
       <section appClipReveal>
@@ -317,7 +329,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
       </section>
 
       <!-- 03. TRENDING APPLICATIONS — SWISS LEADERBOARD STRIP -->
-      <section appScrollReveal>
+      <section appGsapScroll>
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 sm:mb-8">
           <div class="flex items-center gap-4">
             <span class="circle-index">03</span>

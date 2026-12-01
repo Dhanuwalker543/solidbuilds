@@ -4,14 +4,15 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { AppIconComponent } from '../../../shared/components/app-icon.component';
+import { ClipRevealDirective, CursorSpotlightDirective } from '../../../shared/directives/motion.directives';
 
 @Component({
   selector: 'app-user-register',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, AppIconComponent],
+  imports: [ReactiveFormsModule, RouterLink, AppIconComponent, ClipRevealDirective, CursorSpotlightDirective],
   template: `
-    <div class="max-w-3xl mx-auto px-4 sm:px-6 py-14">
-      <div class="glass-card p-7 sm:p-10 space-y-8">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+      <div appClipReveal appCursorSpotlight class="glass-card p-6 sm:p-10 space-y-8">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div class="flex items-center gap-3 mb-2">

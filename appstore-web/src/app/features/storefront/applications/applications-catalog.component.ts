@@ -12,6 +12,7 @@ import { GlassAppCardComponent } from '../../../shared/components/glass-app-card
 import { GlassSelectComponent, GlassSelectOption } from '../../../shared/components/glass-select.component';
 import { SearchSuggestionsComponent } from '../../../shared/components/search-suggestions.component';
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-card.component';
+import { ClipRevealDirective, CursorSpotlightDirective } from '../../../shared/directives/motion.directives';
 
 @Component({
   selector: 'app-applications-catalog',
@@ -24,15 +25,22 @@ import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-car
     SearchSuggestionsComponent,
     SkeletonLoaderComponent,
     EmptyStateComponent,
+    ClipRevealDirective,
+    CursorSpotlightDirective,
   ],
   template: `
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
       <!-- Page Header -->
-      <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
+      <div appClipReveal class="flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div class="space-y-2">
           <div class="flex items-center gap-3">
             <span class="circle-index">CAT</span>
             <span class="text-xs uppercase tracking-[0.2em] text-[#454849]">Verified Directory</span>
+            @if (pagination(); as pg) {
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#E8E9E7] border border-[#C5C8C7] text-[#252728]">
+                {{ pg.totalCount }} releases
+              </span>
+            }
           </div>
           <h1 class="text-3xl sm:text-5xl font-semibold tracking-tight text-[#181A1B]">Applications</h1>
           <p class="text-sm text-[#454849]">Explore verified releases filtered by category, platform, and user ratings.</p>
@@ -84,7 +92,7 @@ import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-car
       </div>
 
       <!-- Category & Platform Filter Bar -->
-      <div class="glass-surface rounded-3xl p-4 sm:p-5 space-y-4">
+      <div appCursorSpotlight class="glass-surface rounded-3xl p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-[11px] uppercase tracking-wider text-[#454849] mr-2">Category:</span>
           <button
