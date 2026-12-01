@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { AdminApiService } from '../../core/services/admin-api.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { NotificationItem } from '../../core/models/api.models';
 import { AppIconComponent } from '../../shared/components/app-icon.component';
 import { RelativeTimePipe } from '../../shared/pipes/format.pipes';
@@ -34,9 +35,20 @@ import { RelativeTimePipe } from '../../shared/pipes/format.pipes';
                 <span class="block text-[10px] uppercase tracking-[0.18em] text-[#454849]">Administration</span>
               </div>
             </a>
-            <button type="button" (click)="sidebarOpen.set(false)" class="lg:hidden p-1.5 rounded-full hover:bg-white/60">
-              <app-icon name="x" [size]="16"></app-icon>
-            </button>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                (click)="theme.toggle()"
+                class="w-8 h-8 rounded-full border border-[#C5C8C7] bg-white/65 inline-flex items-center justify-center text-[#252728] hover:bg-white transition-all cursor-pointer"
+                [title]="theme.mode() === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'"
+                aria-label="Toggle color theme"
+              >
+                <app-icon [name]="theme.mode() === 'light' ? 'moon' : 'sun'" [size]="14"></app-icon>
+              </button>
+              <button type="button" (click)="sidebarOpen.set(false)" class="lg:hidden p-1.5 rounded-full hover:bg-white/60">
+                <app-icon name="x" [size]="16"></app-icon>
+              </button>
+            </div>
           </div>
 
           <!-- Nav Links (All 10 Admin Sections) -->
@@ -153,6 +165,7 @@ import { RelativeTimePipe } from '../../shared/pipes/format.pipes';
 })
 export class AdminLayoutComponent implements OnInit {
   readonly auth = inject(AuthService);
+  readonly theme = inject(ThemeService);
   private readonly adminApi = inject(AdminApiService);
 
   readonly sidebarOpen = signal(false);
