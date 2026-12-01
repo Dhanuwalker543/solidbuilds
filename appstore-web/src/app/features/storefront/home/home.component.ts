@@ -11,7 +11,7 @@ import { CoffeeWidgetComponent } from '../../../shared/components/coffee-widget.
 import { GlassAppCardComponent } from '../../../shared/components/glass-app-card.component';
 import { SearchSuggestionsComponent } from '../../../shared/components/search-suggestions.component';
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-card.component';
-import { ArcScrollDirective, CursorSpotlightDirective, MagneticDirective, ScrollRevealDirective } from '../../../shared/directives/motion.directives';
+import { ArcScrollDirective, CursorSpotlightDirective, GsapHeroDirective, MagneticDirective, ScrollRevealDirective } from '../../../shared/directives/motion.directives';
 import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
 
 @Component({
@@ -27,6 +27,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
     CoffeeWidgetComponent,
     ScrollRevealDirective,
     ArcScrollDirective,
+    GsapHeroDirective,
     MagneticDirective,
     CursorSpotlightDirective,
     CompactNumberPipe,
@@ -47,14 +48,14 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div class="grid lg:grid-cols-12 gap-8 sm:gap-12 items-center">
           <!-- Asymmetric Editorial Headline & Search -->
-          <div class="lg:col-span-7 space-y-6 sm:space-y-8">
-            <div class="inline-flex items-center gap-3 px-4 py-1.5 rounded-full glass-surface text-xs text-[#454849]">
+          <div appGsapHero class="lg:col-span-7 space-y-6 sm:space-y-8">
+            <div data-hero-stagger class="inline-flex items-center gap-3 px-4 py-1.5 rounded-full glass-surface text-xs text-[#454849]">
               <span class="font-mono text-[#181A1B] font-medium">01</span>
               <span class="h-3 w-px bg-[#C5C8C7]"></span>
               <span class="tracking-wide uppercase text-[11px]">Verified Software Marketplace</span>
             </div>
 
-            <div class="space-y-4">
+            <div data-hero-stagger class="space-y-4">
               <h1 class="text-4xl sm:text-6xl lg:text-[4.25rem] font-semibold tracking-[-0.035em] leading-[1.03] text-[#181A1B]">
                 Discover.<br />
                 Explore.<br />
@@ -66,7 +67,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
             </div>
 
             <!-- Hero Search Bar + CTA -->
-            <div #heroSearchBox class="relative max-w-2xl z-30">
+            <div #heroSearchBox data-hero-stagger class="relative max-w-2xl z-30">
               <form (ngSubmit)="submitHeroSearch()" class="glass-surface-strong p-1.5 sm:p-2 rounded-3xl sm:rounded-full flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <div class="flex items-center gap-2.5 sm:gap-3 pl-3.5 sm:pl-4 pr-2 flex-1">
                   <app-icon name="search" [size]="16" customClass="text-[#454849] shrink-0"></app-icon>

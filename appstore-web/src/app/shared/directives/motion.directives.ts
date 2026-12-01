@@ -263,3 +263,41 @@ export class ClipRevealDirective implements OnInit, OnDestroy {
     this.observer?.disconnect();
   }
 }
+
+@Directive({
+  selector: '[appGsapHero]',
+  standalone: true,
+})
+export class GsapHeroDirective implements OnInit {
+  private readonly el = inject(ElementRef<HTMLElement>);
+
+  async ngOnInit(): Promise<void> {
+    if (
+      typeof window === 'undefined' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    const targets = Array.from(this.el.nativeElement.querySelectorAll('[data-hero-stagger]')) as HTMLElement[];
+    if (targets.length === 0) return;
+
+    try {
+      const { gsap } = await import('gsap');
+      gsap.fromTo(
+        targets,
+        { y: 18, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.65,
+          stagger: 0.065,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        }
+      );
+    } catch {
+      // Fallback: leave elements visible
+    }
+  }
+}

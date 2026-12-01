@@ -346,6 +346,12 @@
   }
   .glass-card {
     border-radius: 20px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .glass-surface {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
   .btn-pill-primary,
   .btn-pill-glass {
@@ -585,4 +591,17 @@
 [data-theme='dark'] .bg-\[\#181A1B\].text-\[\#F4F4F1\] {
   background-color: #F5F5F7 !important;
   color: #000000 !important;
+}
+
+[data-theme='dark'] .bg-\[\#252728\].text-\[\#F4F4F1\] {
+  background-color: #2C2C2E !important;
+  color: #F5F5F7 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+[data-theme='dark'] .hover\:bg-white:hover,
+[data-theme='dark'] .hover\:bg-white\/80:hover,
+[data-theme='dark'] .hover\:bg-white\/85:hover,
+[data-theme='dark'] .hover\:bg-white\/60:hover {
+  background-color: rgba(58, 58, 60, 0.90) !important;
 }
