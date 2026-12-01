@@ -29,7 +29,7 @@ import { ClipRevealDirective, CursorSpotlightDirective } from '../../../shared/d
     CursorSpotlightDirective,
   ],
   template: `
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
+    <div class="page-shell py-8 sm:py-12 space-y-8">
       <!-- Page Header -->
       <div appClipReveal class="flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div class="space-y-2">
@@ -153,7 +153,7 @@ import { ClipRevealDirective, CursorSpotlightDirective } from '../../../shared/d
           (action)="clearFilters()"
         ></app-empty-state>
       } @else {
-        <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-4 gap-3.5 md:gap-6">
+        <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3.5 md:gap-6">
           @for (app of apps(); track app.id) {
             <app-glass-card [app]="app" [mobileFluid]="true" (downloadRequested)="handleDownload($event)"></app-glass-card>
           }

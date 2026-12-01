@@ -17,7 +17,7 @@ import { ArcScrollDirective, ClipRevealDirective, CursorSpotlightDirective, Magn
         <div class="metallic-ring absolute inset-14"></div>
       </div>
 
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 md:py-24 space-y-14 sm:space-y-24 relative z-10">
+      <div class="page-shell py-10 sm:py-16 md:py-20 space-y-14 sm:space-y-20 relative z-10">
         <!-- Brand Introduction with Circular Typography Seal -->
         <section class="flex flex-col md:flex-row md:items-end justify-between gap-8">
           <div class="space-y-6 sm:space-y-8 max-w-3xl">

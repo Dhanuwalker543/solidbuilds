@@ -210,4 +210,20 @@ public class CommunityAndSettingsController : ControllerBase
         var url = await _storage.SaveMediaFileAsync(stream, file.FileName, folder, ct);
         return Ok(ApiResponse<object>.Ok(new { url, fileName = file.FileName }, "Media uploaded."));
     }
+
+    [HttpPost("media/extract-apk-logo")]
+    [Authorize(Roles = "Admin")]
+    [RequestSizeLimit(260L * 1024 * 1024)]
+    public async Task<ActionResult<ApiResponse<object>>> ExtractApkLogo(IFormFile file, CancellationToken ct = default)
+    {
+        if (file is null || file.Length == 0)
+            throw new BadRequestException("Please select an APK file.");
+
+        await using var stream = file.OpenReadStream();
+        var url = await _storage.ExtractLogoFromApkAsync(stream, file.FileName, ct);
+        var message = url is not null
+            ? "Extracted application icon from APK."
+            : "No raster launcher icon found in APK; using current logo.";
+        return Ok(ApiResponse<object>.Ok(new { url }, message));
+    }
 }

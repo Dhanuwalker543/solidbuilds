@@ -16,98 +16,120 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
   imports: [FormsModule, RouterOutlet, RouterLink, RouterLinkActive, AppIconComponent, SearchSuggestionsComponent],
   template: `
     <div class="min-h-screen flex flex-col ambient-field text-[#252728]">
-      <!-- Architectural Edge-to-Edge Frosted Top Bar -->
-      <header class="sticky top-0 z-40 border-b border-[#D9DADB]/80 bg-[#F4F4F1]/80 backdrop-blur-xl transition-colors">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-4">
-          <!-- Brand Mark -->
-          <a routerLink="/" class="flex items-center gap-3 shrink-0 group">
-            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#181A1B] text-[#F4F4F1] flex items-center justify-center font-mono text-xs font-semibold tracking-tight shadow-sm group-hover:scale-105 transition-transform">
-              SB
-            </div>
-            <div class="leading-none">
-              <span class="block text-sm sm:text-[15px] font-semibold tracking-tight text-[#181A1B]">SolidBuilds</span>
-              <span class="block text-[9px] font-mono uppercase tracking-[0.22em] text-[#454849] mt-0.5">Verified Store</span>
-            </div>
-          </a>
+      <!-- Desktop Centered Apple-Style Notch Navbar (lg+) + Mobile Compact Header (<lg) -->
+      <header class="sticky top-0 z-40">
+        <!-- Top dark hairline frame across desktop viewport matching Notch UI -->
+        <div class="hidden lg:block h-1.5 w-full bg-[#121415]"></div>
 
-          <!-- Segmented Swiss Desktop Nav -->
-          <nav class="hidden lg:flex items-center gap-0.5 p-1 rounded-full bg-[#E8E9E7]/80 border border-[#C5C8C7]/60" aria-label="Public navigation">
-            @for (item of navItems; track item.path) {
-              <a
-                [routerLink]="item.path"
-                routerLinkActive="bg-[#181A1B] text-[#F4F4F1] shadow-xs"
-                [routerLinkActiveOptions]="{ exact: item.exact }"
-                class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#454849] hover:text-[#181A1B] transition-all"
-              >
-                {{ item.label }}
-              </a>
-            }
-          </nav>
-
-          <!-- Auth Actions + Quick Search + Theme -->
-          <div class="flex items-center gap-2">
-            <a
-              routerLink="/applications"
-              class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/70 border border-[#C5C8C7] text-xs text-[#454849] hover:text-[#181A1B] hover:bg-white transition-all"
-            >
-              <app-icon name="search" [size]="13"></app-icon>
-              <span>Browse</span>
+        <!-- Centered Desktop Notch -->
+        <div class="hidden lg:flex justify-center px-4 pointer-events-none">
+          <div class="notch-bar pointer-events-auto px-5 py-2 flex items-center gap-5">
+            <!-- Brand -->
+            <a routerLink="/" class="flex items-center gap-2 shrink-0 group">
+              <span class="w-6 h-6 rounded-lg bg-white/15 border border-white/15 flex items-center justify-center font-mono text-[10px] font-semibold text-white">
+                SB
+              </span>
+              <span class="text-xs font-semibold tracking-tight text-white">SolidBuilds</span>
             </a>
 
+            <span class="h-3.5 w-px bg-white/15"></span>
+
+            <!-- Nav Links inside Notch -->
+            <nav class="flex items-center gap-1" aria-label="Public navigation">
+              @for (item of navItems; track item.path) {
+                <a
+                  [routerLink]="item.path"
+                  routerLinkActive="!bg-white/18 !text-white"
+                  [routerLinkActiveOptions]="{ exact: item.exact }"
+                  class="px-2.5 py-1 rounded-full text-[11px] font-medium text-[#A8AAA7] hover:text-white transition-colors"
+                >
+                  {{ item.label }}
+                </a>
+              }
+            </nav>
+
+            <span class="h-3.5 w-px bg-white/15"></span>
+
+            <!-- Theme + Dial + Auth inside Notch -->
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                (click)="theme.toggle()"
+                class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 inline-flex items-center justify-center text-[#D9DADB] hover:text-white transition-colors cursor-pointer"
+                [title]="theme.mode() === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'"
+                aria-label="Toggle color theme"
+              >
+                <app-icon [name]="theme.mode() === 'light' ? 'moon' : 'sun'" [size]="13"></app-icon>
+              </button>
+
+              <button
+                type="button"
+                (click)="radialMenuOpen.set(!radialMenuOpen())"
+                class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 inline-flex items-center justify-center text-[#D9DADB] hover:text-white transition-colors cursor-pointer"
+                title="Orbital Navigation Dial"
+                aria-label="Toggle circular navigation dial"
+              >
+                <app-icon name="compass" [size]="13"></app-icon>
+              </button>
+
+              @if (auth.isUserAuthenticated()) {
+                <a routerLink="/profile" class="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full bg-white/12 hover:bg-white/20 text-[11px] text-white transition-colors">
+                  @if (auth.currentUser()?.profilePictureUrl) {
+                    <img [src]="auth.currentUser()!.profilePictureUrl" alt="Avatar" class="w-5 h-5 rounded-full object-cover" />
+                  } @else {
+                    <span class="w-5 h-5 rounded-full bg-white/25 text-[9px] flex items-center justify-center font-semibold">
+                      {{ auth.currentUser()?.fullName?.charAt(0) }}
+                    </span>
+                  }
+                  <span class="max-w-[90px] truncate">{{ auth.currentUser()?.fullName }}</span>
+                </a>
+                <button type="button" (click)="auth.logoutUser()" class="text-[11px] text-[#A8AAA7] hover:text-white transition-colors cursor-pointer pl-1">
+                  Sign out
+                </button>
+              } @else {
+                <a routerLink="/login" class="px-2.5 py-1 rounded-full text-[11px] text-[#D9DADB] hover:text-white transition-colors">Login</a>
+                <a routerLink="/register" class="px-3 py-1 rounded-full bg-white text-[#121415] text-[11px] font-semibold hover:bg-[#E8E9E7] transition-colors">Register</a>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile / Tablet Header (< lg) -->
+        <div class="lg:hidden border-b border-[#D9DADB]/80 bg-[#F4F4F1]/85 backdrop-blur-xl px-4 h-13 flex items-center justify-between gap-3">
+          <a routerLink="/" class="flex items-center gap-2.5 shrink-0">
+            <span class="w-7 h-7 rounded-lg bg-[#181A1B] text-[#F4F4F1] flex items-center justify-center font-mono text-[10px] font-semibold">
+              SB
+            </span>
+            <span class="text-xs font-semibold tracking-tight text-[#181A1B]">SolidBuilds</span>
+          </a>
+
+          <div class="flex items-center gap-2">
             <button
               type="button"
               (click)="theme.toggle()"
-              class="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-[#C5C8C7] bg-white/70 inline-flex items-center justify-center text-[#252728] hover:bg-white transition-all cursor-pointer"
-              [title]="theme.mode() === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'"
+              class="w-8 h-8 rounded-full border border-[#C5C8C7] bg-white/70 inline-flex items-center justify-center text-[#252728]"
               aria-label="Toggle color theme"
             >
-              <app-icon [name]="theme.mode() === 'light' ? 'moon' : 'sun'" [size]="15"></app-icon>
+              <app-icon [name]="theme.mode() === 'light' ? 'moon' : 'sun'" [size]="14"></app-icon>
             </button>
-
-            <!-- Radial circular orbital nav trigger -->
-            <button
-              type="button"
-              (click)="radialMenuOpen.set(!radialMenuOpen())"
-              class="hidden sm:inline-flex w-9 h-9 rounded-full border border-[#C5C8C7] bg-white/70 items-center justify-center text-[#252728] hover:bg-white transition-all cursor-pointer"
-              title="Orbital Navigation Dial"
-              aria-label="Toggle circular navigation dial"
-            >
-              <app-icon name="compass" [size]="15"></app-icon>
-            </button>
-
             @if (auth.isUserAuthenticated()) {
               <a
                 routerLink="/profile"
-                class="inline-flex items-center gap-2 pl-1.5 pr-3.5 py-1 rounded-full bg-white/75 border border-[#C5C8C7] hover:bg-white transition-all"
+                class="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-white/75 border border-[#C5C8C7]"
               >
                 @if (auth.currentUser()?.profilePictureUrl) {
-                  <img [src]="auth.currentUser()!.profilePictureUrl" alt="Avatar" class="w-6 h-6 rounded-full object-cover" />
+                  <img [src]="auth.currentUser()!.profilePictureUrl" alt="Avatar" class="w-5 h-5 rounded-full object-cover" />
                 } @else {
-                  <span class="w-6 h-6 rounded-full bg-[#252728] text-[#F4F4F1] text-[10px] flex items-center justify-center font-medium">
+                  <span class="w-5 h-5 rounded-full bg-[#252728] text-[#F4F4F1] text-[9px] flex items-center justify-center font-medium">
                     {{ auth.currentUser()?.fullName?.charAt(0) }}
                   </span>
                 }
-                <span class="text-xs font-medium text-[#181A1B] hidden sm:inline max-w-[110px] truncate">
-                  {{ auth.currentUser()?.fullName }}
-                </span>
-              </a>
-              <button type="button" (click)="auth.logoutUser()" class="btn-pill-glass !py-1.5 !px-3.5 !text-xs hidden sm:inline-flex">
-                Sign out
-              </button>
-            } @else {
-              <a routerLink="/login" class="btn-pill-glass !py-1.5 !px-4 !text-xs hidden sm:inline-flex">
-                Login
-              </a>
-              <a routerLink="/register" class="btn-pill-primary !py-1.5 !px-4 !text-xs hidden sm:inline-flex">
-                Register
               </a>
             }
-
-            <!-- Mobile menu button -->
             <button
               type="button"
               (click)="mobileOpen.set(!mobileOpen())"
-              class="lg:hidden w-8 h-8 rounded-full border border-[#C5C8C7] bg-white/70 flex items-center justify-center text-[#181A1B]"
+              class="w-8 h-8 rounded-full border border-[#C5C8C7] bg-white/70 flex items-center justify-center text-[#181A1B]"
               aria-label="Toggle menu"
             >
               <app-icon [name]="mobileOpen() ? 'x' : 'menu'" [size]="15"></app-icon>
@@ -117,7 +139,7 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
 
         <!-- Mobile Menu Drawer -->
         @if (mobileOpen()) {
-          <div class="lg:hidden mt-2 max-w-7xl mx-auto glass-surface-strong rounded-3xl p-4 space-y-1.5">
+          <div class="lg:hidden mt-2 mx-3 glass-surface-strong rounded-3xl p-4 space-y-1.5 shadow-2xl">
             @for (item of navItems; track item.path) {
               <a
                 [routerLink]="item.path"
@@ -187,9 +209,9 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
         <router-outlet></router-outlet>
       </main>
 
-      <!-- Architectural Footer -->
+      <!-- Architectural Footer (Full Width) -->
       <footer class="mt-14 sm:mt-20 border-t border-[#D9DADB] bg-[#E8E9E7]/60 backdrop-blur-md">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-24 md:py-14">
+        <div class="page-shell pt-10 pb-24 md:py-14">
           <div class="grid md:grid-cols-12 gap-8 sm:gap-10 items-start">
             <div class="md:col-span-5 space-y-4">
               <div class="flex items-center gap-3">

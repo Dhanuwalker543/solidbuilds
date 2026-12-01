@@ -62,14 +62,31 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
               <!-- Logo & Banner Uploads -->
               <div class="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label class="block text-xs font-medium text-[#252728] mb-1.5">Application Logo</label>
-                  <div class="flex gap-2">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <label class="block text-xs font-medium text-[#252728]">Application Logo</label>
+                    @if (extractingApkLogo()) {
+                      <span class="text-[10px] font-mono text-[#454849]">Scanning APK icon...</span>
+                    } @else if (apkLogoExtracted()) {
+                      <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#181A1B] text-[#F4F4F1]">Auto from APK</span>
+                    }
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <div class="w-10 h-10 rounded-xl bg-[#E8E9E7] border border-[#C5C8C7] overflow-hidden shrink-0 flex items-center justify-center">
+                      @if (appForm.value.logoUrl) {
+                        <img [src]="appForm.value.logoUrl" alt="Logo preview" class="w-full h-full object-cover" />
+                      } @else {
+                        <span class="text-[10px] font-mono text-[#454849]">SB</span>
+                      }
+                    </div>
                     <input formControlName="logoUrl" type="text" placeholder="/storage/Media/logos/..." class="glass-input flex-1" />
                     <label class="btn-pill-glass !py-2 !px-3 !text-xs cursor-pointer shrink-0">
                       Upload
                       <input type="file" accept="image/*" (change)="uploadAsset($event, 'logos', 'logoUrl')" class="hidden" />
                     </label>
                   </div>
+                  @if (apkLogoExtracted()) {
+                    <p class="text-[11px] text-[#454849] mt-1">Detected from APK. Upload a custom image anytime to override.</p>
+                  }
                 </div>
                 <div>
                   <label class="block text-xs font-medium text-[#252728] mb-1.5">Application Banner</label>
@@ -557,6 +574,7 @@ export class AdminApplicationsComponent implements OnInit {
   openNewForm(): void {
     this.editingAppId.set(null);
     this.pendingBinaryFile.set(null);
+    this.apkLogoExtracted.set(false);
     this.screenshotUrls.set([]);
     this.selectedPlatforms.set(['Windows', 'macOS']);
     this.appForm.reset({
@@ -590,6 +608,7 @@ export class AdminApplicationsComponent implements OnInit {
         const d = res.data;
         this.editingAppId.set(d.id);
         this.pendingBinaryFile.set(null);
+    this.apkLogoExtracted.set(false);
         this.selectedPlatforms.set(d.supportedPlatforms);
         this.screenshotUrls.set(d.screenshots.map((s) => s.imageUrl));
         this.appForm.patchValue({
@@ -630,6 +649,7 @@ export class AdminApplicationsComponent implements OnInit {
     if (!file) return;
     this.adminApi.uploadMedia(file, folder).subscribe({
       next: (res) => {
+        if (control === 'logoUrl') this.apkLogoExtracted.set(false);
         this.appForm.patchValue({ [control]: res.data.url });
         this.toast.success('Image uploaded');
       },
@@ -653,9 +673,32 @@ export class AdminApplicationsComponent implements OnInit {
     this.screenshotUrls.update((list) => list.filter((_, i) => i !== idx));
   }
 
+  readonly extractingApkLogo = signal(false);
+  readonly apkLogoExtracted = signal(false);
+
   onBinaryPicked(event: Event): void {
     const file = (event.target as HTMLInputElement).files?.[0];
-    if (file) this.pendingBinaryFile.set(file);
+    if (!file) return;
+    this.pendingBinaryFile.set(file);
+
+    if (file.name.toLowerCase().endsWith('.apk') && this.appForm.value.publishMethod === 'FileUpload') {
+      this.extractingApkLogo.set(true);
+      this.adminApi.extractApkLogo(file).subscribe({
+        next: (res) => {
+          this.extractingApkLogo.set(false);
+          if (res.data?.url) {
+            this.appForm.patchValue({ logoUrl: res.data.url });
+            this.apkLogoExtracted.set(true);
+            this.toast.success('App logo extracted from APK', 'Preview updated — you can upload a custom logo to change it.');
+          } else {
+            this.toast.info('APK selected', 'No icon found inside APK; you can upload a custom logo manually.');
+          }
+        },
+        error: () => {
+          this.extractingApkLogo.set(false);
+        },
+      });
+    }
   }
 
   saveApplication(): void {

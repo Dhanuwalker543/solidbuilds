@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -8,6 +8,7 @@ import { StoreApiService } from '../../../core/services/store-api.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { AppIconComponent } from '../../../shared/components/app-icon.component';
 import { AmbientParticlesComponent } from '../../../shared/components/ambient-particles.component';
+import { AppKineticTrackComponent } from '../../../shared/components/app-kinetic-track.component';
 import { CoffeeWidgetComponent } from '../../../shared/components/coffee-widget.component';
 import { GlassAppCardComponent } from '../../../shared/components/glass-app-card.component';
 import { SearchSuggestionsComponent } from '../../../shared/components/search-suggestions.component';
@@ -23,6 +24,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
     RouterLink,
     AppIconComponent,
     AmbientParticlesComponent,
+    AppKineticTrackComponent,
     GlassAppCardComponent,
     SearchSuggestionsComponent,
     SkeletonLoaderComponent,
@@ -41,7 +43,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
     <section class="relative overflow-hidden swiss-grid-bg pt-8 pb-12 sm:pt-14 sm:pb-18 border-b border-[#D9DADB]/80">
       <app-ambient-particles></app-ambient-particles>
 
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <div class="page-shell relative z-10">
         <div class="grid lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
           <!-- Left: Editorial Typography + Search Pill -->
           <div appGsapHero class="lg:col-span-6 flex flex-col justify-between space-y-6 sm:space-y-8">
@@ -122,32 +124,35 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
               <app-skeleton-loader variant="card"></app-skeleton-loader>
             } @else if (activeSpotlight(); as spot) {
               <div appCursorSpotlight class="glass-card-dark rounded-3xl overflow-hidden flex-1 flex flex-col justify-between shadow-2xl border border-white/15">
-                <!-- Artwork Banner Preview -->
-                @if (spot.bannerUrl) {
-                  <div class="relative h-44 sm:h-52 w-full overflow-hidden border-b border-white/10">
-                    <img [src]="spot.bannerUrl" [alt]="spot.name" class="w-full h-full object-cover opacity-90" />
-                    <div class="absolute inset-0 bg-gradient-to-t from-[#181A1B] via-[#181A1B]/35 to-transparent"></div>
-                    <div class="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
-                      <span class="px-3 py-1 rounded-full text-[10px] font-mono uppercase tracking-[0.18em] bg-[#181A1B]/75 backdrop-blur-md text-[#F4F4F1] border border-white/20">
-                        Editor's Spotlight
-                      </span>
-                      <div class="flex items-center gap-1">
-                        @for (item of featuredApps(); track item.id; let idx = $index) {
-                          <button
-                            type="button"
-                            (click)="spotlightIndex.set(idx)"
-                            class="w-7 h-7 rounded-full text-[11px] font-mono transition-all cursor-pointer border backdrop-blur-md"
-                            [class]="spotlightIndex() === idx
-                              ? 'bg-[#F4F4F1] text-[#181A1B] border-[#F4F4F1]'
-                              : 'bg-[#181A1B]/60 text-[#D9DADB] border-white/25 hover:border-white/60'"
-                          >
-                            {{ idx + 1 }}
-                          </button>
-                        }
-                      </div>
+                <!-- Artwork Banner Vignette OR Logo Colour Smudge + Gradual Blur -->
+                <div class="relative h-48 sm:h-56 w-full overflow-hidden border-b border-white/10 bg-[#121415]">
+                  @if (spot.bannerUrl) {
+                    <img [src]="spot.bannerUrl" [alt]="spot.name" class="w-full h-full object-cover" />
+                  } @else {
+                    <img [src]="spot.logoUrl" [alt]="spot.name" class="w-full h-full object-cover logo-smudge-bg" aria-hidden="true" />
+                  }
+                  <div class="pointer-events-none absolute inset-0 banner-vignette"></div>
+                  <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 gradual-blur-layer bg-gradient-to-t from-[#121415]/95 to-transparent"></div>
+                  <div class="absolute top-4 left-4 right-4 z-10 flex items-center justify-between gap-2">
+                    <span class="px-3 py-1 rounded-full text-[10px] font-mono uppercase tracking-[0.18em] bg-[#181A1B]/75 backdrop-blur-md text-[#F4F4F1] border border-white/20">
+                      Editor's Spotlight
+                    </span>
+                    <div class="flex items-center gap-1">
+                      @for (item of featuredApps(); track item.id; let idx = $index) {
+                        <button
+                          type="button"
+                          (click)="spotlightIndex.set(idx)"
+                          class="w-7 h-7 rounded-full text-[11px] font-mono transition-all cursor-pointer border backdrop-blur-md"
+                          [class]="spotlightIndex() === idx
+                            ? 'bg-[#F4F4F1] text-[#181A1B] border-[#F4F4F1]'
+                            : 'bg-[#181A1B]/60 text-[#D9DADB] border-white/25 hover:border-white/60'"
+                        >
+                          {{ idx + 1 }}
+                        </button>
+                      }
                     </div>
                   </div>
-                }
+                </div>
 
                 <div class="p-5 sm:p-6 space-y-4">
                   <div class="flex items-center justify-between gap-4">
@@ -184,15 +189,12 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
       </div>
     </section>
 
-    <!-- KINETIC HAIRLINE TICKER -->
-    <div class="border-b border-[#D9DADB]/80 bg-[#E8E9E7]/45 overflow-hidden py-2.5 mb-10 sm:mb-14">
-      <div class="kinetic-track font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.22em] text-[#454849] gap-8">
-        <span>SHA-256 VERIFIED BINARIES &nbsp;·&nbsp; ZERO ADWARE &nbsp;·&nbsp; WINDOWS / MACOS / LINUX / IOS / ANDROID / WEB &nbsp;·&nbsp; SOLIDBUILDS &nbsp;·&nbsp;</span>
-        <span aria-hidden="true">SHA-256 VERIFIED BINARIES &nbsp;·&nbsp; ZERO ADWARE &nbsp;·&nbsp; WINDOWS / MACOS / LINUX / IOS / ANDROID / WEB &nbsp;·&nbsp; SOLIDBUILDS &nbsp;·&nbsp;</span>
-      </div>
+    <!-- INTERACTIVE APP DOCK KINETIC TRACK -->
+    <div class="mb-10 sm:mb-14">
+      <app-kinetic-track [apps]="dockApps()"></app-kinetic-track>
     </div>
 
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16 sm:space-y-24 pb-12 sm:pb-16">
+    <div class="page-shell space-y-16 sm:space-y-24 pb-12 sm:pb-16">
       <!-- TODAY'S CURATED STORY BENTO (FEATURED) -->
       <section appClipReveal>
         <div class="flex items-end justify-between gap-4 border-t border-[#181A1B]/20 pt-5 mb-6 sm:mb-8">
@@ -223,12 +225,15 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                 [routerLink]="['/applications', app.id]"
                 appCursorSpotlight
                 [class.md:col-span-2]="idx === 0"
-                class="relative rounded-3xl overflow-hidden border border-[#C5C8C7]/70 h-80 flex flex-col justify-end cursor-pointer group shadow-lg bg-[#181A1B]"
+                class="relative rounded-3xl overflow-hidden border border-[#C5C8C7]/70 h-80 flex flex-col justify-end cursor-pointer group shadow-lg bg-[#141517]"
               >
                 @if (app.bannerUrl) {
-                  <img [src]="app.bannerUrl" [alt]="app.name" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 opacity-85" loading="lazy" />
+                  <img [src]="app.bannerUrl" [alt]="app.name" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" loading="lazy" />
+                } @else {
+                  <img [src]="app.logoUrl" [alt]="app.name" class="absolute inset-0 w-full h-full object-cover logo-smudge-bg" loading="lazy" aria-hidden="true" />
                 }
-                <div class="absolute inset-0 bg-gradient-to-t from-[#121415] via-[#121415]/45 to-transparent"></div>
+                <div class="pointer-events-none absolute inset-0 banner-vignette"></div>
+                <div class="pointer-events-none absolute inset-x-0 bottom-0 h-44 gradual-blur-layer bg-gradient-to-t from-[#121415]/95 via-[#121415]/55 to-transparent"></div>
 
                 <div class="relative z-10 p-6 flex items-end justify-between gap-4">
                   <div class="flex items-center gap-3.5 min-w-0">
@@ -416,27 +421,26 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
         </div>
       </section>
 
-      <!-- EDITORIAL MANIFESTO & PATRONAGE -->
-      <section appScrollReveal class="grid lg:grid-cols-12 gap-8 items-stretch">
-        <div class="lg:col-span-5 glass-card-dark p-7 sm:p-9 flex flex-col justify-between relative overflow-hidden">
-          <div class="space-y-4 relative z-10">
-            <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-[#A8AAA7]">SolidBuilds Standard</span>
-            <h2 class="text-2xl sm:text-3xl font-semibold text-[#F4F4F1] leading-tight">
-              Clean binaries, verified checksums, zero clutter.
-            </h2>
-            <p class="text-xs sm:text-sm text-[#D9DADB] leading-relaxed">
-              Every build distributed here publishes cryptographic hashes, platform requirements, and direct support access.
-            </p>
-          </div>
-          <div class="flex flex-wrap gap-2.5 pt-6 relative z-10">
-            <a routerLink="/about" appMagnetic class="py-2 px-4 rounded-full bg-[#F4F4F1] text-[#181A1B] text-xs font-semibold hover:bg-white transition-all">Read More</a>
-            <a routerLink="/support" class="py-2 px-4 rounded-full border border-white/25 text-xs text-[#F4F4F1] hover:bg-white/10 transition-all">Support Desk</a>
-          </div>
+      <!-- EDITORIAL MANIFESTO -->
+      <section appScrollReveal class="glass-card-dark p-7 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
+        <div class="space-y-2.5 max-w-2xl relative z-10">
+          <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-[#A8AAA7]">SolidBuilds Standard</span>
+          <h2 class="text-2xl sm:text-3xl font-semibold text-[#F4F4F1] leading-tight">
+            Clean binaries, verified checksums, zero clutter.
+          </h2>
+          <p class="text-xs sm:text-sm text-[#D9DADB] leading-relaxed">
+            Every build distributed here publishes cryptographic hashes, platform requirements, and direct support access.
+          </p>
         </div>
+        <div class="flex flex-wrap gap-2.5 shrink-0 relative z-10">
+          <a routerLink="/about" appMagnetic class="py-2.5 px-5 rounded-full bg-[#F4F4F1] text-[#181A1B] text-xs font-semibold hover:bg-white transition-all">Read More</a>
+          <a routerLink="/support" class="py-2.5 px-5 rounded-full border border-white/25 text-xs text-[#F4F4F1] hover:bg-white/10 transition-all">Support Desk</a>
+        </div>
+      </section>
 
-        <div class="lg:col-span-7">
-          <app-coffee-widget></app-coffee-widget>
-        </div>
+      <!-- BUY ME A COFFEE (FULL WIDTH ALIGNED) -->
+      <section appScrollReveal>
+        <app-coffee-widget></app-coffee-widget>
       </section>
     </div>
   `,
@@ -454,6 +458,15 @@ export class HomeComponent implements OnInit {
   readonly recommendedApps = signal<ApplicationSummary[]>([]);
   readonly topRatedApps = signal<ApplicationSummary[]>([]);
   readonly categories = signal<CategoryDto[]>([]);
+  readonly dockApps = computed<ApplicationSummary[]>(() => {
+    const map = new Map<number, ApplicationSummary>();
+    for (const list of [this.featuredApps(), this.trendingApps(), this.mostDownloadedApps(), this.recentApps()]) {
+      for (const item of list) {
+        if (!map.has(item.id)) map.set(item.id, item);
+      }
+    }
+    return Array.from(map.values()).slice(0, 12);
+  });
   readonly spotlightIndex = signal(0);
   readonly heroSuggestionsOpen = signal(false);
   readonly heroSuggestionsLoading = signal(false);

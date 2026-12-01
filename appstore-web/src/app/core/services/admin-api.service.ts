@@ -137,6 +137,12 @@ export class AdminApiService {
     return this.http.post<ApiResponse<{ url: string; fileName: string }>>(`/api/media/upload?folder=${folder}`, fd);
   }
 
+  extractApkLogo(file: File): Observable<ApiResponse<{ url: string | null }>> {
+    const fd = new FormData();
+    fd.append('file', file);
+    return this.http.post<ApiResponse<{ url: string | null }>>('/api/media/extract-apk-logo', fd);
+  }
+
   // Users
   getUsers(query: { page?: number; pageSize?: number; search?: string; isActive?: boolean | null; country?: string }): Observable<ApiResponse<AdminUserListItem[]>> {
     let params = new HttpParams();

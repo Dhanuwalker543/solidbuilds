@@ -44,8 +44,8 @@ import { AppIconComponent } from './app-icon.component';
       [routerLink]="['/applications', app.id]"
       class="hidden md:flex glass-card flex-col justify-between h-full group relative overflow-hidden cursor-pointer"
     >
-      <!-- Top Artwork Strip -->
-      <div class="relative h-24 w-full bg-[#E8E9E7] border-b border-[#D9DADB]/70 overflow-hidden shrink-0">
+      <!-- Top Vignette Artwork Strip (Gradual Blur Banner OR Diffused Logo Colour Smudge) -->
+      <div class="relative h-28 w-full bg-[#181A1B] border-b border-[#D9DADB]/70 overflow-hidden shrink-0">
         @if (app.bannerUrl) {
           <img
             [src]="app.bannerUrl"
@@ -54,9 +54,17 @@ import { AppIconComponent } from './app-icon.component';
             loading="lazy"
           />
         } @else {
-          <div class="w-full h-full swiss-grid-bg opacity-80"></div>
+          <img
+            [src]="app.logoUrl"
+            [alt]="app.name"
+            class="w-full h-full object-cover logo-smudge-bg"
+            loading="lazy"
+            aria-hidden="true"
+          />
         }
-        <span class="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#181A1B]/75 backdrop-blur-md text-[10px] font-mono text-[#F4F4F1]">
+        <div class="pointer-events-none absolute inset-0 banner-vignette"></div>
+        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-14 gradual-blur-layer bg-gradient-to-t from-[#121415]/60 to-transparent"></div>
+        <span class="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#181A1B]/75 backdrop-blur-md text-[10px] font-mono text-[#F4F4F1] border border-white/15">
           <app-icon name="star" [size]="10" [filled]="true"></app-icon>
           {{ app.averageRating > 0 ? app.averageRating.toFixed(1) : 'New' }}
         </span>

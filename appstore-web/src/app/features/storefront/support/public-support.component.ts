@@ -15,7 +15,7 @@ import { ClipRevealDirective } from '../../../shared/directives/motion.directive
   standalone: true,
   imports: [ReactiveFormsModule, AppIconComponent, CoffeeWidgetComponent, GlassSelectComponent, ClipRevealDirective],
   template: `
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-12 sm:space-y-16">
+    <div class="page-shell py-8 sm:py-12 space-y-12 sm:space-y-16">
       <!-- Split-Screen Desk: Sticky Context Sidebar + Ticket Card -->
       <div class="grid lg:grid-cols-12 gap-8 items-start">
         <div class="lg:col-span-4 lg:sticky lg:top-24 space-y-5">

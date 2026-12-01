@@ -12,7 +12,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
   standalone: true,
   imports: [RouterLink, AppIconComponent, SkeletonLoaderComponent, ScrollRevealDirective, CursorSpotlightDirective, CompactNumberPipe],
   template: `
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8 sm:space-y-10">
+    <div class="page-shell py-8 sm:py-12 space-y-8 sm:space-y-10">
       <div class="max-w-2xl space-y-3">
         <div class="flex items-center gap-3">
           <span class="circle-index">06</span>

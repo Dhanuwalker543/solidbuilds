@@ -14,7 +14,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
   standalone: true,
   imports: [RouterLink, GlassAppCardComponent, SkeletonLoaderComponent, CursorSpotlightDirective, ScrollRevealDirective, CompactNumberPipe],
   template: `
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-12">
+    <div class="page-shell py-8 sm:py-12 space-y-10 sm:space-y-12">
       <div class="max-w-2xl space-y-3">
         <div class="flex items-center gap-3">
           <span class="circle-index">03</span>

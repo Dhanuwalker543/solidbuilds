@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 using AppStore.Application.Exceptions;
 using AppStore.Application.Interfaces;
@@ -131,6 +132,88 @@ public class FileStorageService : IFileStorageService
         }
 
         return $"/storage/Media/{cleanFolder}/{safeName}";
+    }
+
+    public async Task<string?> ExtractLogoFromApkAsync(Stream apkStream, string originalFileName, CancellationToken ct = default)
+    {
+        if (!Path.GetExtension(originalFileName).Equals(".apk", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        try
+        {
+            using var ms = new MemoryStream();
+            await apkStream.CopyToAsync(ms, ct);
+            ms.Position = 0;
+
+            using var zip = new ZipArchive(ms, ZipArchiveMode.Read, leaveOpen: false);
+            var candidates = zip.Entries
+                .Where(e =>
+                {
+                    if (e.Length <= 64 || e.Length > 5 * 1024 * 1024) return false;
+                    var p = e.FullName.Replace('\\', '/');
+                    if (!p.StartsWith("res/", StringComparison.OrdinalIgnoreCase)) return false;
+                    if (p.EndsWith(".9.png", StringComparison.OrdinalIgnoreCase)) return false;
+                    return p.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
+                        || p.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)
+                        || p.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+                        || p.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase);
+                })
+                .Select(e =>
+                {
+                    var p = e.FullName.ToLowerInvariant();
+                    var score = 0;
+                    if (p.Contains("ic_launcher")) score += 1000;
+                    else if (p.Contains("app_icon") || p.Contains("launcher")) score += 800;
+                    else if (p.Contains("icon") || p.Contains("logo")) score += 500;
+                    if (p.Contains("ic_launcher.png") || p.Contains("ic_launcher_foreground")) score += 200;
+                    if (p.Contains("round")) score += 50;
+                    if (p.Contains("xxxhdpi")) score += 400;
+                    else if (p.Contains("xxhdpi")) score += 320;
+                    else if (p.Contains("xhdpi")) score += 240;
+                    else if (p.Contains("hdpi")) score += 160;
+                    else if (p.Contains("mdpi")) score += 80;
+                    score += (int)Math.Min(e.Length / 128, 120);
+                    return (Entry: e, Score: score);
+                })
+                .OrderByDescending(x => x.Score)
+                .ToList();
+
+            foreach (var item in candidates)
+            {
+                await using var entryStream = item.Entry.Open();
+                using var iconMs = new MemoryStream();
+                await entryStream.CopyToAsync(iconMs, ct);
+                var bytes = iconMs.ToArray();
+                if (!IsValidRasterSignature(bytes)) continue;
+
+                var ext = Path.GetExtension(item.Entry.FullName).ToLowerInvariant();
+                if (string.IsNullOrWhiteSpace(ext)) ext = ".png";
+                var dir = Path.Combine(_storageRoot, "Media", "logos");
+                Directory.CreateDirectory(dir);
+                var safeName = $"{Guid.NewGuid():N}{ext}";
+                var fullPath = Path.Combine(dir, safeName);
+                await File.WriteAllBytesAsync(fullPath, bytes, ct);
+                return $"/storage/Media/logos/{safeName}";
+            }
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+        return null;
+    }
+
+    private static bool IsValidRasterSignature(byte[] b)
+    {
+        if (b.Length < 12) return false;
+        // PNG
+        if (b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) return true;
+        // JPEG
+        if (b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return true;
+        // WEBP (RIFF....WEBP)
+        if (b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' &&
+            b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') return true;
+        return false;
     }
 
     public async Task<string> SaveSupportAttachmentAsync(Stream stream, string originalFileName, CancellationToken ct = default)

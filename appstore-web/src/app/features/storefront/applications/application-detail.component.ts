@@ -34,7 +34,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
     CompactNumberPipe,
   ],
   template: `
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div class="page-shell py-8 sm:py-10">
       @if (loading()) {
         <app-skeleton-loader variant="table"></app-skeleton-loader>
       } @else if (app(); as item) {
@@ -47,53 +47,57 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
           <span class="text-[#181A1B] font-medium">{{ item.name }}</span>
         </div>
 
-        <!-- Hero Card -->
+        <!-- Hero Card: Gradual Blur Banner OR App Logo Colour Smudge Header (Pinterest / Daily Planner Style) -->
         <section appClipReveal class="glass-card overflow-hidden">
-          @if (item.bannerUrl) {
-            <div class="h-36 sm:h-64 w-full bg-[#E8E9E7] border-b border-[#D9DADB] overflow-hidden">
-              <img [src]="item.bannerUrl" [alt]="item.name + ' banner'" class="w-full h-full object-cover" />
-            </div>
-          }
+          <div class="relative h-52 sm:h-72 w-full bg-[#141517] overflow-hidden flex items-end">
+            @if (item.bannerUrl) {
+              <img [src]="item.bannerUrl" [alt]="item.name + ' banner'" class="absolute inset-0 w-full h-full object-cover" />
+            } @else {
+              <img [src]="item.logoUrl" [alt]="item.name" class="absolute inset-0 w-full h-full object-cover logo-smudge-bg" aria-hidden="true" />
+            }
+            <div class="pointer-events-none absolute inset-0 banner-vignette"></div>
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-36 sm:h-44 gradual-blur-layer bg-gradient-to-t from-[#121415]/92 via-[#121415]/45 to-transparent"></div>
 
-          <div class="p-5 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 sm:gap-8">
-            <div class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
-              <div class="w-16 h-16 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl p-1 bg-gradient-to-b from-white to-[#C5C8C7] shadow-md shrink-0">
-                <img [src]="item.logoUrl" [alt]="item.name" class="w-full h-full object-cover rounded-[14px] sm:rounded-[20px]" />
-              </div>
-              <div class="space-y-1.5 sm:space-y-2">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="px-3 py-0.5 rounded-full text-xs font-medium bg-[#E8E9E7] text-[#252728] border border-[#C5C8C7]">
-                    {{ item.categoryName }}
-                  </span>
-                  <span class="font-mono text-xs text-[#454849]">v{{ item.currentVersion }}</span>
-                  <span class="font-mono text-xs text-[#A8AAA7]">&middot; {{ item.applicationSize }}</span>
+            <div class="relative z-10 w-full p-5 sm:p-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+              <div class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+                <div class="w-18 h-18 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl p-1 bg-white shadow-xl border border-white/40 shrink-0 overflow-hidden">
+                  <img [src]="item.logoUrl" [alt]="item.name" class="w-full h-full object-cover rounded-[14px] sm:rounded-[20px]" />
                 </div>
-                <h1 class="text-2xl sm:text-4xl font-semibold tracking-tight text-[#181A1B]">{{ item.name }}</h1>
-                <p class="text-sm text-[#454849]">
-                  By <strong class="font-medium text-[#252728]">{{ item.developerName }}</strong>
-                  @if (item.applicationWebsite) {
-                    &nbsp;&middot;&nbsp;<a [href]="item.applicationWebsite" target="_blank" rel="noopener" class="underline hover:text-[#181A1B]">Website</a>
-                  }
-                  @if (item.privacyPolicyUrl) {
-                    &nbsp;&middot;&nbsp;<a [href]="item.privacyPolicyUrl" target="_blank" rel="noopener" class="underline hover:text-[#181A1B]">Privacy Policy</a>
-                  }
-                </p>
+                <div class="space-y-1.5 sm:space-y-2">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-3 py-0.5 rounded-full text-xs font-medium bg-white/15 text-[#F4F4F1] border border-white/25 backdrop-blur-md">
+                      {{ item.categoryName }}
+                    </span>
+                    <span class="font-mono text-xs text-[#D9DADB]">v{{ item.currentVersion }}</span>
+                    <span class="font-mono text-xs text-[#A8AAA7]">&middot; {{ item.applicationSize }}</span>
+                  </div>
+                  <h1 class="text-2xl sm:text-4xl font-semibold tracking-tight text-white">{{ item.name }}</h1>
+                  <p class="text-xs sm:text-sm text-[#D9DADB]">
+                    By <strong class="font-medium text-white">{{ item.developerName }}</strong>
+                    @if (item.applicationWebsite) {
+                      &nbsp;&middot;&nbsp;<a [href]="item.applicationWebsite" target="_blank" rel="noopener" class="underline hover:text-white">Website</a>
+                    }
+                    @if (item.privacyPolicyUrl) {
+                      &nbsp;&middot;&nbsp;<a [href]="item.privacyPolicyUrl" target="_blank" rel="noopener" class="underline hover:text-white">Privacy Policy</a>
+                    }
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <!-- Download CTA & Metrics -->
-            <div class="flex flex-col sm:items-end gap-3 shrink-0">
-              <button type="button" appMagnetic (click)="triggerDownload()" [disabled]="downloading()" class="btn-pill-primary !px-8 !py-3.5">
-                <app-icon name="download" [size]="16"></app-icon>
-                <span>{{ downloading() ? 'Preparing Package...' : 'Download v' + item.currentVersion }}</span>
-              </button>
-              <div class="flex items-center gap-4 text-xs text-[#454849]">
-                <span class="inline-flex items-center gap-1">
-                  <app-icon name="star" [size]="13" [filled]="true"></app-icon>
-                  <strong class="text-[#181A1B]">{{ item.averageRating.toFixed(1) }}</strong> ({{ item.reviewCount }})
-                </span>
-                <span>&middot;</span>
-                <span class="font-mono">{{ item.totalDownloads | compactNumber }} downloads</span>
+              <!-- Download CTA & Metrics -->
+              <div class="flex flex-col sm:items-end gap-2.5 shrink-0">
+                <button type="button" appMagnetic (click)="triggerDownload()" [disabled]="downloading()" class="py-3 px-7 rounded-full bg-white text-[#121415] text-xs sm:text-sm font-semibold hover:bg-[#E8E9E7] transition-all cursor-pointer inline-flex items-center gap-2 shadow-lg">
+                  <app-icon name="download" [size]="16"></app-icon>
+                  <span>{{ downloading() ? 'Preparing Package...' : 'Download v' + item.currentVersion }}</span>
+                </button>
+                <div class="flex items-center gap-3 text-xs text-[#D9DADB]">
+                  <span class="inline-flex items-center gap-1">
+                    <app-icon name="star" [size]="13" [filled]="true"></app-icon>
+                    <strong class="text-white">{{ item.averageRating.toFixed(1) }}</strong> ({{ item.reviewCount }})
+                  </span>
+                  <span>&middot;</span>
+                  <span class="font-mono">{{ item.totalDownloads | compactNumber }} downloads</span>
+                </div>
               </div>
             </div>
           </div>

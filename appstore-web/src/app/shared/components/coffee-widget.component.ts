@@ -24,7 +24,7 @@ import { AppIconComponent } from './app-icon.component';
           </div>
 
           <p class="text-sm text-[#454849] leading-relaxed">
-            {{ settings()?.paymentInstructions }}
+            {{ settings()?.paymentInstructions || 'Scan the QR code or launch your UPI app, then enter your 12-digit UTR / transaction reference below.' }}
           </p>
 
           <!-- Suggested Amount Selector -->
@@ -59,24 +59,26 @@ import { AppIconComponent } from './app-icon.component';
 
           <!-- QR Preview & UPI ID -->
           <div class="glass-surface rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-4 sm:gap-5">
-            <div class="w-28 h-28 sm:w-36 sm:h-36 rounded-2xl bg-white p-2 border border-[#D9DADB] shrink-0 flex items-center justify-center">
+            <div class="w-28 h-28 sm:w-36 sm:h-36 rounded-2xl qr-white-frame p-2 border border-[#D9DADB] shrink-0 flex items-center justify-center shadow-xs">
               @if (settings()?.qrCodeImageUrl) {
                 <img [src]="settings()!.qrCodeImageUrl" alt="UPI QR Code" class="w-full h-full object-contain rounded-lg" />
               } @else if (qrDataUrl()) {
                 <img [src]="qrDataUrl()" alt="Dynamic UPI QR Code" class="w-full h-full object-contain" />
+              } @else {
+                <span class="text-[10px] font-mono text-[#454849] text-center">Generating QR...</span>
               }
             </div>
             <div class="space-y-2.5 text-center sm:text-left min-w-0 flex-1">
               <div>
                 <span class="text-[10px] uppercase tracking-widest text-[#A8AAA7] block">Payee</span>
-                <p class="text-sm font-semibold text-[#181A1B]">{{ settings()?.payeeName }}</p>
+                <p class="text-sm font-semibold text-[#181A1B]">{{ settings()?.payeeName || 'SolidBuilds' }}</p>
               </div>
               <div>
                 <span class="text-[10px] uppercase tracking-widest text-[#A8AAA7] block">UPI ID</span>
-                <p class="text-xs font-mono text-[#252728] break-all">{{ settings()?.upiId }}</p>
+                <p class="text-xs font-mono text-[#252728] break-all">{{ settings()?.upiId || 'dhanusubramanir@okicici' }}</p>
               </div>
               <div class="flex flex-wrap gap-2 justify-center sm:justify-start pt-1">
-                <a [href]="upiLink()" class="btn-pill-primary !py-2 !px-4 !text-xs">
+                <a [href]="upiLink() || '#'" class="btn-pill-primary !py-2 !px-4 !text-xs">
                   <span>Open UPI App</span>
                 </a>
                 <button type="button" (click)="copyUpiId()" class="btn-pill-glass !py-2 !px-3.5 !text-xs">
@@ -174,6 +176,7 @@ export class CoffeeWidgetComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.refreshQr(this.selectedAmount());
     this.storeApi.getCoffeeSettings().subscribe({
       next: (res) => {
         if (res.success && res.data) {
@@ -199,8 +202,9 @@ export class CoffeeWidgetComponent implements OnInit {
 
   private async refreshQr(amount: number): Promise<void> {
     const s = this.settings();
-    if (!s) return;
-    const link = this.storeApi.buildUpiDeepLink(s.upiId, s.payeeName, amount);
+    const upiId = s?.upiId || 'dhanusubramanir@okicici';
+    const payeeName = s?.payeeName || 'SolidBuilds';
+    const link = this.storeApi.buildUpiDeepLink(upiId, payeeName, amount);
     this.upiLink.set(link);
     try {
       const dataUrl = await QRCode.toDataURL(link, {
@@ -215,8 +219,7 @@ export class CoffeeWidgetComponent implements OnInit {
   }
 
   copyUpiId(): void {
-    const id = this.settings()?.upiId;
-    if (!id) return;
+    const id = this.settings()?.upiId || 'dhanusubramanir@okicici';
     navigator.clipboard?.writeText(id);
     this.toast.success('UPI ID copied', id);
   }

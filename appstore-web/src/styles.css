@@ -479,6 +479,67 @@
   background-size: 48px 48px;
 }
 
+/* Full-width aligned container */
+.page-shell {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 2.8vw, 3.5rem);
+}
+
+/* Vignette + Gradual Bottom Progressive Blur (Banner & Logo Smudge) */
+.banner-vignette {
+  background: radial-gradient(ellipse at center, transparent 35%, rgba(12, 13, 15, 0.56) 100%);
+}
+
+.gradual-blur-layer {
+  backdrop-filter: blur(18px) saturate(120%);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  mask-image: linear-gradient(to bottom, transparent 12%, rgba(0, 0, 0, 0.55) 55%, #000000 88%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 12%, rgba(0, 0, 0, 0.55) 55%, #000000 88%);
+}
+
+.logo-smudge-bg {
+  transform: scale(2.35);
+  filter: blur(42px) saturate(1.45) brightness(0.84);
+}
+
+/* Keep QR frame bright white even in Dark Mode */
+.qr-white-frame,
+[data-theme='dark'] .qr-white-frame {
+  background-color: #FFFFFF !important;
+  color: #181A1B !important;
+}
+
+/* Top Notch Bar Concave Corner Fillets */
+.notch-bar {
+  position: relative;
+  background-color: #121415;
+  color: #F4F4F1;
+  border-bottom-left-radius: 22px;
+  border-bottom-right-radius: 22px;
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.45);
+}
+
+.notch-bar::before,
+.notch-bar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+
+.notch-bar::before {
+  left: -18px;
+  background: radial-gradient(circle at 0 100%, transparent 18px, #121415 18.5px);
+}
+
+.notch-bar::after {
+  right: -18px;
+  background: radial-gradient(circle at 100% 100%, transparent 18px, #121415 18.5px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kinetic-track {
     animation: none !important;
@@ -629,8 +690,9 @@
 [data-theme='dark'] .border-\[\#C5C8C7\]\/60,
 [data-theme='dark'] .border-\[\#C5C8C7\] { border-color: rgba(255, 255, 255, 0.11) !important; }
 
-[data-theme='dark'] header {
-  background-color: rgba(12, 12, 14, 0.80) !important;
+[data-theme='dark'] header,
+[data-theme='dark'] header > div.lg\:hidden {
+  background-color: rgba(12, 12, 14, 0.86) !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
 }
 

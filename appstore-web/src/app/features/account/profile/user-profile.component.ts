@@ -20,7 +20,7 @@ import { ClipRevealDirective, CursorSpotlightDirective } from '../../../shared/d
   standalone: true,
   imports: [DatePipe, FormsModule, ReactiveFormsModule, RouterLink, AppIconComponent, ClipRevealDirective, CursorSpotlightDirective],
   template: `
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-8">
+    <div class="page-shell py-8 sm:py-12 space-y-8">
       @if (profile(); as user) {
         <!-- Profile Banner Card -->
         <div appClipReveal appCursorSpotlight class="glass-card p-6 sm:p-9 flex flex-col sm:flex-row sm:items-center justify-between gap-6">

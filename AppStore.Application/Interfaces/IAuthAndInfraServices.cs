@@ -27,6 +27,7 @@ public interface IFileStorageService
     Task<(string RelativePath, string StoredFileName, long SizeBytes, string Sha256Hash)> SaveApplicationBinaryAsync(
         Stream stream, string originalFileName, string contentType, CancellationToken ct = default);
     Task<string> SaveMediaFileAsync(Stream stream, string originalFileName, string folder, CancellationToken ct = default);
+    Task<string?> ExtractLogoFromApkAsync(Stream apkStream, string originalFileName, CancellationToken ct = default);
     Task<string> SaveSupportAttachmentAsync(Stream stream, string originalFileName, CancellationToken ct = default);
     Task<(Stream Stream, string ContentType, string FileName)?> OpenStoredFileAsync(string relativePath, string contentType, string downloadFileName);
     void DeleteStoredFileIfExists(string? relativePath);
