@@ -110,7 +110,9 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppStoreDbContext>();
     var storage = (FileStorageService)scope.ServiceProvider.GetRequiredService<IFileStorageService>();
-    if (db.Database.CanConnect() || db.Database.ProviderName?.Contains("SqlServer", StringComparison.OrdinalIgnoreCase) == true)
+    if (db.Database.CanConnect()
+        || db.Database.ProviderName?.Contains("SqlServer", StringComparison.OrdinalIgnoreCase) == true
+        || db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
     {
         await DbInitializer.SeedAsync(db, storage.StorageRoot);
     }

@@ -11,7 +11,7 @@ public static class DbInitializer
 {
     public static async Task SeedAsync(AppStoreDbContext db, string storageRoot)
     {
-        if (db.Database.IsRelational())
+        if (db.Database.IsRelational() && !db.Database.IsSqlite())
             await db.Database.MigrateAsync();
         else
             await db.Database.EnsureCreatedAsync();

@@ -14,9 +14,24 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? "Server=(localdb)\\MSSQLLocalDB;Database=AppStoreDb;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
 
+        var provider = configuration["Database:Provider"];
+        var useSqlite = string.Equals(provider, "Sqlite", StringComparison.OrdinalIgnoreCase)
+            || connectionString.Contains(".db", StringComparison.OrdinalIgnoreCase)
+            || (connectionString.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase)
+                && !connectionString.Contains("Initial Catalog", StringComparison.OrdinalIgnoreCase));
+
         services.AddDbContext<AppStoreDbContext>(options =>
-            options.UseSqlServer(connectionString, sql =>
-                sql.MigrationsAssembly(typeof(AppStoreDbContext).Assembly.FullName)));
+        {
+            if (useSqlite)
+            {
+                options.UseSqlite(connectionString);
+            }
+            else
+            {
+                options.UseSqlServer(connectionString, sql =>
+                    sql.MigrationsAssembly(typeof(AppStoreDbContext).Assembly.FullName));
+            }
+        });
 
         services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
