@@ -4,18 +4,19 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { AppIconComponent } from '../../../shared/components/app-icon.component';
+import { ClipRevealDirective, CursorSpotlightDirective } from '../../../shared/directives/motion.directives';
 
 @Component({
   selector: 'app-user-login',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, AppIconComponent],
+  imports: [ReactiveFormsModule, RouterLink, AppIconComponent, ClipRevealDirective, CursorSpotlightDirective],
   template: `
     <div class="min-h-[calc(100vh-140px)] flex items-center justify-center px-4 py-14 relative overflow-hidden">
-      <div class="pointer-events-none absolute w-[560px] h-[560px] opacity-40">
+      <div class="pointer-events-none absolute w-[560px] h-[560px] opacity-40 hidden sm:block">
         <div class="metallic-ring w-full h-full"></div>
       </div>
 
-      <div class="max-w-md w-full glass-card p-8 sm:p-10 relative z-10 space-y-7">
+      <div appClipReveal appCursorSpotlight class="max-w-md w-full glass-card p-8 sm:p-10 relative z-10 space-y-7">
         <div class="space-y-2 text-center">
           <span class="circle-index mx-auto">IN</span>
           <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-[#181A1B]">Welcome Back</h1>

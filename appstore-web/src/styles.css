@@ -588,9 +588,19 @@
   border-color: rgba(255, 255, 255, 0.10) !important;
 }
 
-[data-theme='dark'] .bg-\[\#181A1B\].text-\[\#F4F4F1\] {
+[data-theme='dark'] .bg-\[\#181A1B\].text-\[\#F4F4F1\],
+[data-theme='dark'] .bg-\[\#181A1B\] .text-\[\#F4F4F1\] {
+  color: #000000 !important;
+}
+
+[data-theme='dark'] .bg-\[\#181A1B\] {
   background-color: #F5F5F7 !important;
   color: #000000 !important;
+}
+
+/* Preserve dark badges inside explicitly dark-luxury showcase cards */
+[data-theme='dark'] .glass-card-dark .text-\[\#F4F4F1\] {
+  color: #F5F5F7 !important;
 }
 
 [data-theme='dark'] .bg-\[\#252728\].text-\[\#F4F4F1\] {

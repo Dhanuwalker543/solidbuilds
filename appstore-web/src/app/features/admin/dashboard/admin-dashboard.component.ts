@@ -6,9 +6,10 @@ import { AdminApiService } from '../../../core/services/admin-api.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { DashboardAnalytics, SecurityOverview } from '../../../core/models/api.models';
 import { AppIconComponent } from '../../../shared/components/app-icon.component';
+import { GlassSelectComponent, GlassSelectOption } from '../../../shared/components/glass-select.component';
 import { MonochromeChartComponent } from '../../../shared/components/monochrome-chart.component';
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-card.component';
-import { AnimatedCounterDirective } from '../../../shared/directives/motion.directives';
+import { AnimatedCounterDirective, CursorSpotlightDirective } from '../../../shared/directives/motion.directives';
 import { CompactNumberPipe, RelativeTimePipe } from '../../../shared/pipes/format.pipes';
 
 @Component({
@@ -18,9 +19,11 @@ import { CompactNumberPipe, RelativeTimePipe } from '../../../shared/pipes/forma
     FormsModule,
     RouterLink,
     AppIconComponent,
+    GlassSelectComponent,
     MonochromeChartComponent,
     SkeletonLoaderComponent,
     AnimatedCounterDirective,
+    CursorSpotlightDirective,
     CompactNumberPipe,
     RelativeTimePipe,
   ],
@@ -56,11 +59,14 @@ import { CompactNumberPipe, RelativeTimePipe } from '../../../shared/pipes/forma
           </div>
 
           <!-- Sample vs Live Telemetry Scope -->
-          <select [(ngModel)]="dataScope" (ngModelChange)="loadDashboard()" class="glass-input !w-auto !py-1.5 text-xs">
-            <option value="all">All Telemetry (Live + Sample)</option>
-            <option value="live">Live Real Events Only</option>
-            <option value="sample">Sample Baseline Only</option>
-          </select>
+          <div class="w-52">
+            <app-glass-select
+              [options]="dataScopeOptions"
+              [value]="dataScope"
+              (valueChange)="dataScope = $event; loadDashboard()"
+              ariaLabel="Telemetry scope"
+            ></app-glass-select>
+          </div>
 
           <input type="date" [(ngModel)]="fromDate" (change)="loadDashboard()" class="glass-input !w-auto !py-1.5 text-xs" title="From date" />
           <input type="date" [(ngModel)]="toDate" (change)="loadDashboard()" class="glass-input !w-auto !py-1.5 text-xs" title="To date" />
@@ -80,7 +86,7 @@ import { CompactNumberPipe, RelativeTimePipe } from '../../../shared/pipes/forma
         <!-- 8 Glass KPI Cards -->
         <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
           @for (kpi of dash.kpis; track kpi.key) {
-            <div class="glass-card p-5 flex flex-col justify-between">
+            <div appCursorSpotlight class="glass-card p-5 flex flex-col justify-between">
               <div class="flex items-start justify-between gap-3">
                 <span class="text-xs font-medium text-[#454849]">{{ kpi.label }}</span>
                 <div class="w-9 h-9 rounded-full bg-[#E8E9E7] border border-[#C5C8C7] flex items-center justify-center text-[#181A1B] shrink-0">
@@ -362,6 +368,11 @@ export class AdminDashboardComponent implements OnInit {
 
   granularity = 'daily';
   dataScope = 'all';
+  readonly dataScopeOptions: GlassSelectOption[] = [
+    { value: 'all', label: 'All Telemetry (Live + Sample)' },
+    { value: 'live', label: 'Live Real Events Only' },
+    { value: 'sample', label: 'Sample Baseline Only' },
+  ];
   fromDate = '';
   toDate = '';
 
