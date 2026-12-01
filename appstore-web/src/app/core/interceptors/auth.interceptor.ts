@@ -1,7 +1,7 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, from, switchMap, throwError } from 'rxjs';
+import { catchError, from, map, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
 import { BotChallengePayload } from '../models/api.models';
@@ -61,6 +61,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       : req;
 
   return next(cloned).pipe(
+    map((event) => {
+      if (apiBase && event instanceof HttpResponse && event.body && typeof event.body === 'object') {
+        return event.clone({ body: prefixMediaUrls(event.body, apiBase) });
+      }
+      return event;
+    }),
     catchError((err: HttpErrorResponse) => {
       const botData = err.error?.data as
         | { botDetected?: boolean; botChallengeRequired?: boolean; challenge?: BotChallengePayload }
@@ -90,3 +96,23 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     })
   );
 };
+
+function prefixMediaUrls<T>(value: T, apiBase: string): T {
+  if (typeof value === 'string') {
+    if (value.startsWith('/storage/')) {
+      return `${apiBase}${value}` as T;
+    }
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => prefixMediaUrls(item, apiBase)) as T;
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = prefixMediaUrls(v, apiBase);
+    }
+    return out as T;
+  }
+  return value;
+}
