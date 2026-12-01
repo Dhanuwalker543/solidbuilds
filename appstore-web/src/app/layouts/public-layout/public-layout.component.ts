@@ -20,9 +20,9 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
       <div class="viewport-bezel" aria-hidden="true"></div>
 
       <!-- Centered Apple-Style Notch Navbar (Desktop + Mobile/Tablet) -->
-      <header class="sticky top-0 z-45 notch-header">
+      <header class="sticky top-0 z-45 pointer-events-none notch-header">
         <!-- Top frame bar synced with Notch -->
-        <div class="h-[5px] lg:h-[7px] w-full" style="background-color: var(--notch-bg);"></div>
+        <div class="h-[5px] lg:h-[7px] w-full pointer-events-none" style="background-color: var(--notch-bg);"></div>
 
         <!-- Centered Desktop Notch -->
         <div class="hidden lg:flex justify-center px-4 pointer-events-none">
@@ -202,7 +202,7 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
 
         <!-- Mobile Menu Drawer -->
         @if (mobileOpen()) {
-          <div class="lg:hidden mt-2.5 mx-4 sm:max-w-md sm:mx-auto glass-surface-strong rounded-3xl p-4 space-y-1.5 shadow-2xl">
+          <div class="lg:hidden pointer-events-auto mt-2.5 mx-4 sm:max-w-md sm:mx-auto glass-surface-strong rounded-3xl p-4 space-y-1.5 shadow-2xl">
             @for (item of navItems; track item.path) {
               <a
                 [routerLink]="item.path"

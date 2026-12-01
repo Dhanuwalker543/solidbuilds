@@ -533,7 +533,7 @@
   border-radius: 18px;
   box-shadow: 0 0 0 24px var(--notch-bg);
   pointer-events: none;
-  z-index: 44;
+  z-index: 46;
   transition: box-shadow 200ms ease;
 }
 
@@ -762,6 +762,16 @@
 [data-theme='dark'] .border-\[\#D9DADB\],
 [data-theme='dark'] .border-\[\#C5C8C7\]\/60,
 [data-theme='dark'] .border-\[\#C5C8C7\] { border-color: rgba(255, 255, 255, 0.11) !important; }
+
+header.notch-header,
+[data-theme='dark'] header.notch-header {
+  background: transparent !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
 
 [data-theme='dark'] header:not(.notch-header) {
   background-color: rgba(12, 12, 14, 0.86) !important;
