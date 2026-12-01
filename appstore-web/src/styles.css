@@ -510,14 +510,41 @@
   color: #181A1B !important;
 }
 
-/* Top Notch Bar Concave Corner Fillets */
+/* Top Notch + 4-Sided Viewport Frame */
+:root {
+  --notch-bg: #121415;
+  --notch-fg: #F4F4F1;
+  --notch-muted: #A8AAA7;
+  --notch-chip: rgba(255, 255, 255, 0.14);
+  --notch-divider: rgba(255, 255, 255, 0.16);
+}
+
+[data-theme='dark'] {
+  --notch-bg: #F4F4F1;
+  --notch-fg: #121415;
+  --notch-muted: #454849;
+  --notch-chip: rgba(18, 20, 21, 0.10);
+  --notch-divider: rgba(18, 20, 21, 0.16);
+}
+
+.viewport-bezel {
+  position: fixed;
+  inset: 7px;
+  border-radius: 22px;
+  box-shadow: 0 0 0 24px var(--notch-bg);
+  pointer-events: none;
+  z-index: 44;
+  transition: box-shadow 200ms ease;
+}
+
 .notch-bar {
   position: relative;
-  background-color: #121415;
-  color: #F4F4F1;
+  background-color: var(--notch-bg);
+  color: var(--notch-fg);
   border-bottom-left-radius: 22px;
   border-bottom-right-radius: 22px;
-  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.35);
+  transition: background-color 200ms ease, color 200ms ease;
 }
 
 .notch-bar::before,
@@ -532,12 +559,29 @@
 
 .notch-bar::before {
   left: -18px;
-  background: radial-gradient(circle at 0 100%, transparent 18px, #121415 18.5px);
+  background: radial-gradient(circle at 0 100%, transparent 18px, var(--notch-bg) 18.5px);
 }
 
 .notch-bar::after {
   right: -18px;
-  background: radial-gradient(circle at 100% 100%, transparent 18px, #121415 18.5px);
+  background: radial-gradient(circle at 100% 100%, transparent 18px, var(--notch-bg) 18.5px);
+}
+
+.notch-link-active {
+  background-color: var(--notch-chip) !important;
+  opacity: 1 !important;
+}
+
+/* Solid light CTA pill (unaffected by dark mode text inversion) */
+.btn-solid-light,
+[data-theme='dark'] .btn-solid-light {
+  background-color: #F4F4F1 !important;
+  color: #121415 !important;
+}
+
+.btn-solid-light:hover,
+[data-theme='dark'] .btn-solid-light:hover {
+  background-color: #FFFFFF !important;
 }
 
 /* Smooth App-to-Detail View Transitions Morphing */

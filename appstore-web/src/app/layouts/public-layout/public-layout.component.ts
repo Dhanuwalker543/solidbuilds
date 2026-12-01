@@ -16,46 +16,54 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
   imports: [FormsModule, RouterOutlet, RouterLink, RouterLinkActive, AppIconComponent, SearchSuggestionsComponent],
   template: `
     <div class="min-h-screen flex flex-col ambient-field text-[#252728]">
+      <!-- 4-sided desktop bezel matching Notch frame -->
+      <div class="hidden lg:block viewport-bezel" aria-hidden="true"></div>
+
       <!-- Desktop Centered Apple-Style Notch Navbar (lg+) + Mobile Compact Header (<lg) -->
-      <header class="sticky top-0 z-40">
-        <!-- Top dark hairline frame across desktop viewport matching Notch UI -->
-        <div class="hidden lg:block h-1.5 w-full bg-[#121415]"></div>
+      <header class="sticky top-0 z-45">
+        <!-- Top frame bar synced with Notch -->
+        <div class="hidden lg:block h-[7px] w-full" style="background-color: var(--notch-bg);"></div>
 
         <!-- Centered Desktop Notch -->
         <div class="hidden lg:flex justify-center px-4 pointer-events-none">
           <div class="notch-bar pointer-events-auto px-5 py-2 flex items-center gap-5">
             <!-- Brand -->
             <a routerLink="/" class="flex items-center gap-2 shrink-0 group">
-              <span class="w-6 h-6 rounded-lg bg-white/15 border border-white/15 flex items-center justify-center font-mono text-[10px] font-semibold text-white">
+              <span
+                class="w-6 h-6 rounded-lg flex items-center justify-center font-mono text-[10px] font-semibold"
+                style="background-color: var(--notch-chip); color: var(--notch-fg);"
+              >
                 SB
               </span>
-              <span class="text-xs font-semibold tracking-tight text-white">SolidBuilds</span>
+              <span class="text-xs font-semibold tracking-tight" style="color: var(--notch-fg);">SolidBuilds</span>
             </a>
 
-            <span class="h-3.5 w-px bg-white/15"></span>
+            <span class="h-3.5 w-px" style="background-color: var(--notch-divider);"></span>
 
             <!-- Nav Links inside Notch -->
             <nav class="flex items-center gap-1" aria-label="Public navigation">
               @for (item of navItems; track item.path) {
                 <a
                   [routerLink]="item.path"
-                  routerLinkActive="!bg-white/18 !text-white"
+                  routerLinkActive="notch-link-active"
                   [routerLinkActiveOptions]="{ exact: item.exact }"
-                  class="px-2.5 py-1 rounded-full text-[11px] font-medium text-[#A8AAA7] hover:text-white transition-colors"
+                  class="px-2.5 py-1 rounded-full text-[11px] font-medium opacity-70 hover:opacity-100 transition-all"
+                  style="color: var(--notch-fg);"
                 >
                   {{ item.label }}
                 </a>
               }
             </nav>
 
-            <span class="h-3.5 w-px bg-white/15"></span>
+            <span class="h-3.5 w-px" style="background-color: var(--notch-divider);"></span>
 
             <!-- Theme + Dial + Auth inside Notch -->
             <div class="flex items-center gap-2">
               <button
                 type="button"
                 (click)="theme.toggle()"
-                class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 inline-flex items-center justify-center text-[#D9DADB] hover:text-white transition-colors cursor-pointer"
+                class="w-7 h-7 rounded-full inline-flex items-center justify-center opacity-80 hover:opacity-100 transition-opacity cursor-pointer"
+                style="background-color: var(--notch-chip); color: var(--notch-fg);"
                 [title]="theme.mode() === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'"
                 aria-label="Toggle color theme"
               >
@@ -65,7 +73,8 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
               <button
                 type="button"
                 (click)="radialMenuOpen.set(!radialMenuOpen())"
-                class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 inline-flex items-center justify-center text-[#D9DADB] hover:text-white transition-colors cursor-pointer"
+                class="w-7 h-7 rounded-full inline-flex items-center justify-center opacity-80 hover:opacity-100 transition-opacity cursor-pointer"
+                style="background-color: var(--notch-chip); color: var(--notch-fg);"
                 title="Orbital Navigation Dial"
                 aria-label="Toggle circular navigation dial"
               >
@@ -73,22 +82,46 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
               </button>
 
               @if (auth.isUserAuthenticated()) {
-                <a routerLink="/profile" class="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full bg-white/12 hover:bg-white/20 text-[11px] text-white transition-colors">
+                <a
+                  routerLink="/profile"
+                  class="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full text-[11px] font-medium opacity-90 hover:opacity-100 transition-opacity"
+                  style="background-color: var(--notch-chip); color: var(--notch-fg);"
+                >
                   @if (auth.currentUser()?.profilePictureUrl) {
                     <img [src]="auth.currentUser()!.profilePictureUrl" alt="Avatar" class="w-5 h-5 rounded-full object-cover" />
                   } @else {
-                    <span class="w-5 h-5 rounded-full bg-white/25 text-[9px] flex items-center justify-center font-semibold">
+                    <span
+                      class="w-5 h-5 rounded-full text-[9px] flex items-center justify-center font-semibold"
+                      style="background-color: var(--notch-fg); color: var(--notch-bg);"
+                    >
                       {{ auth.currentUser()?.fullName?.charAt(0) }}
                     </span>
                   }
                   <span class="max-w-[90px] truncate">{{ auth.currentUser()?.fullName }}</span>
                 </a>
-                <button type="button" (click)="auth.logoutUser()" class="text-[11px] text-[#A8AAA7] hover:text-white transition-colors cursor-pointer pl-1">
+                <button
+                  type="button"
+                  (click)="auth.logoutUser()"
+                  class="text-[11px] opacity-70 hover:opacity-100 transition-opacity cursor-pointer pl-1"
+                  style="color: var(--notch-fg);"
+                >
                   Sign out
                 </button>
               } @else {
-                <a routerLink="/login" class="px-2.5 py-1 rounded-full text-[11px] text-[#D9DADB] hover:text-white transition-colors">Login</a>
-                <a routerLink="/register" class="px-3 py-1 rounded-full bg-white text-[#121415] text-[11px] font-semibold hover:bg-[#E8E9E7] transition-colors">Register</a>
+                <a
+                  routerLink="/login"
+                  class="px-2.5 py-1 rounded-full text-[11px] font-medium opacity-75 hover:opacity-100 transition-opacity"
+                  style="color: var(--notch-fg);"
+                >
+                  Login
+                </a>
+                <a
+                  routerLink="/register"
+                  class="px-3 py-1 rounded-full text-[11px] font-semibold hover:opacity-90 transition-opacity"
+                  style="background-color: var(--notch-fg); color: var(--notch-bg);"
+                >
+                  Register
+                </a>
               }
             </div>
           </div>

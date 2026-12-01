@@ -86,7 +86,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
 
               <!-- Download CTA & Metrics -->
               <div class="flex flex-col sm:items-end gap-2.5 shrink-0">
-                <button type="button" appMagnetic (click)="triggerDownload()" [disabled]="downloading()" class="py-3 px-7 rounded-full bg-white text-[#121415] text-xs sm:text-sm font-semibold hover:bg-[#E8E9E7] transition-all cursor-pointer inline-flex items-center gap-2 shadow-lg">
+                <button type="button" appMagnetic (click)="triggerDownload()" [disabled]="downloading()" class="py-3 px-7 rounded-full btn-solid-light text-xs sm:text-sm font-semibold transition-all cursor-pointer inline-flex items-center gap-2 shadow-lg">
                   <app-icon name="download" [size]="16"></app-icon>
                   <span>{{ downloading() ? 'Preparing Package...' : 'Download v' + item.currentVersion }}</span>
                 </button>

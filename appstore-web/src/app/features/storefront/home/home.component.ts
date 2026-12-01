@@ -173,7 +173,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                   </p>
 
                   <div class="flex items-center gap-2.5 pt-1">
-                    <button type="button" (click)="handleDownload(spot)" class="flex-1 py-2.5 px-5 rounded-full bg-[#F4F4F1] text-[#181A1B] text-xs font-semibold hover:bg-white transition-all cursor-pointer inline-flex items-center justify-center gap-2">
+                    <button type="button" (click)="handleDownload(spot)" class="flex-1 py-2.5 px-5 rounded-full btn-solid-light text-xs font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-2">
                       <app-icon name="download" [size]="14"></app-icon>
                       <span>Download Release</span>
                     </button>
@@ -250,7 +250,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                   <button
                     type="button"
                     (click)="$event.stopPropagation(); handleDownload(app)"
-                    class="py-2 px-4 rounded-full bg-[#F4F4F1] text-[#181A1B] text-xs font-semibold hover:bg-white transition-all cursor-pointer shrink-0"
+                    class="py-2 px-4 rounded-full btn-solid-light text-xs font-semibold transition-all cursor-pointer shrink-0"
                   >
                     Get
                   </button>
@@ -436,7 +436,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
           </p>
         </div>
         <div class="flex flex-wrap gap-2.5 shrink-0 relative z-10">
-          <a routerLink="/about" appMagnetic class="py-2.5 px-5 rounded-full bg-[#F4F4F1] text-[#181A1B] text-xs font-semibold hover:bg-white transition-all">Read More</a>
+          <a routerLink="/about" appMagnetic class="py-2.5 px-5 rounded-full btn-solid-light text-xs font-semibold transition-all">Read More</a>
           <a routerLink="/support" class="py-2.5 px-5 rounded-full border border-white/25 text-xs text-[#F4F4F1] hover:bg-white/10 transition-all">Support Desk</a>
         </div>
       </section>
