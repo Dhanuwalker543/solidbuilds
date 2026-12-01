@@ -6,7 +6,6 @@ import { Subject, catchError, debounceTime, distinctUntilChanged, filter, of, sw
 import { AuthService } from '../../core/auth/auth.service';
 import { ApplicationSummary, CategoryDto } from '../../core/models/api.models';
 import { StoreApiService } from '../../core/services/store-api.service';
-import { ThemeService } from '../../core/services/theme.service';
 import { AppIconComponent } from '../../shared/components/app-icon.component';
 import { SearchSuggestionsComponent } from '../../shared/components/search-suggestions.component';
 
@@ -46,19 +45,8 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
             }
           </nav>
 
-          <!-- Auth Actions + Theme & Radial Quick Menu -->
+          <!-- Auth Actions + Radial Quick Menu -->
           <div class="flex items-center gap-2">
-            <!-- Theme toggle -->
-            <button
-              type="button"
-              (click)="theme.toggle()"
-              class="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-[#C5C8C7] bg-white/65 inline-flex items-center justify-center text-[#252728] hover:bg-white transition-all cursor-pointer"
-              [title]="theme.mode() === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'"
-              aria-label="Toggle color theme"
-            >
-              <app-icon [name]="theme.mode() === 'light' ? 'moon' : 'sun'" [size]="15"></app-icon>
-            </button>
-
             <!-- Radial circular orbital nav trigger -->
             <button
               type="button"
@@ -320,7 +308,6 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
 })
 export class PublicLayoutComponent implements OnInit {
   readonly auth = inject(AuthService);
-  readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly storeApi = inject(StoreApiService);
