@@ -40,7 +40,10 @@ import { AppIconComponent } from './app-icon.component';
     </a>
 
     <!-- Desktop / Tablet View (md+): Full Glassmorphism Card (Preserved) -->
-    <article class="hidden md:flex glass-card p-6 flex-col justify-between h-full group relative overflow-hidden">
+    <article
+      [routerLink]="['/applications', app.id]"
+      class="hidden md:flex glass-card p-6 flex-col justify-between h-full group relative overflow-hidden cursor-pointer"
+    >
       <!-- Subtle reflective top rim accent -->
       <div class="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/90 to-transparent"></div>
 
@@ -100,7 +103,7 @@ import { AppIconComponent } from './app-icon.component';
       <div class="mt-6 flex items-center gap-2.5">
         <button
           type="button"
-          (click)="onDownload()"
+          (click)="$event.stopPropagation(); onDownload()"
           [disabled]="downloading()"
           class="btn-pill-primary flex-1 !py-2.5 !text-xs"
         >
@@ -109,6 +112,7 @@ import { AppIconComponent } from './app-icon.component';
         </button>
         <a
           [routerLink]="['/applications', app.id]"
+          (click)="$event.stopPropagation()"
           class="btn-pill-glass !py-2.5 !px-4 !text-xs shrink-0"
         >
           <span>View Details</span>
