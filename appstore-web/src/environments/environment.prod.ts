@@ -1,4 +1,4 @@
 export const environment = {
   production: true,
-  apiBaseUrl: 'https://myapi.azurewebsites.net',
+  apiBaseUrl: 'https://solidbuilds.onrender.com',
 };
