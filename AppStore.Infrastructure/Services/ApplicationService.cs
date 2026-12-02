@@ -82,7 +82,10 @@ public class ApplicationService : IApplicationService
                 "rating" => query.SortOrder == "asc" ? q.OrderBy(a => a.AverageRating) : q.OrderByDescending(a => a.AverageRating),
                 "name" => query.SortOrder == "asc" ? q.OrderBy(a => a.Name) : q.OrderByDescending(a => a.Name),
                 "release" => query.SortOrder == "asc" ? q.OrderBy(a => a.ReleaseDate) : q.OrderByDescending(a => a.ReleaseDate),
-                _ => query.SortOrder == "asc" ? q.OrderBy(a => a.CreatedAt) : q.OrderByDescending(a => a.IsFeatured).ThenByDescending(a => a.TotalDownloads)
+                "created" => query.SortOrder == "asc" ? q.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id) : q.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id),
+                _ => query.SortOrder == "asc"
+                    ? q.OrderBy(a => a.CreatedAt)
+                    : q.OrderBy(a => a.IsSampleData).ThenByDescending(a => a.IsFeatured).ThenByDescending(a => a.CreatedAt).ThenByDescending(a => a.TotalDownloads)
             };
         }
 

@@ -1,11 +1,18 @@
 using AppStore.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace AppStore.Infrastructure.Persistence;
 
 public class AppStoreDbContext : DbContext
 {
     public AppStoreDbContext(DbContextOptions<AppStoreDbContext> options) : base(options) { }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcNullableDateTimeConverter>();
+    }
 
     public DbSet<User> Users => Set<User>();
     public DbSet<Role> Roles => Set<Role>();
@@ -27,6 +34,7 @@ public class AppStoreDbContext : DbContext
     public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
     public DbSet<SecurityEvent> SecurityEvents => Set<SecurityEvent>();
     public DbSet<BlockedIpRule> BlockedIpRules => Set<BlockedIpRule>();
+    public DbSet<StoredAsset> StoredAssets => Set<StoredAsset>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -348,5 +356,26 @@ public class AppStoreDbContext : DbContext
             e.Property(x => x.Reason).HasMaxLength(300).IsRequired();
             e.Property(x => x.Severity).HasMaxLength(20).IsRequired();
         });
+
+        // StoredAssets (DB persistence for uploaded media & packages across ephemeral container restarts)
+        modelBuilder.Entity<StoredAsset>(e =>
+        {
+            e.ToTable("StoredAssets");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.StoragePath).IsUnique();
+            e.Property(x => x.StoragePath).HasMaxLength(500).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(150).IsRequired();
+            e.Property(x => x.Data).IsRequired();
+        });
     }
+
+    private sealed class UtcDateTimeConverter() : ValueConverter<DateTime, DateTime>(
+        v => v.Kind == DateTimeKind.Utc ? v : DateTime.SpecifyKind(v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : v, DateTimeKind.Utc),
+        v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+    private sealed class UtcNullableDateTimeConverter() : ValueConverter<DateTime?, DateTime?>(
+        v => v.HasValue
+            ? (v.Value.Kind == DateTimeKind.Utc ? v.Value : DateTime.SpecifyKind(v.Value.Kind == DateTimeKind.Local ? v.Value.ToUniversalTime() : v.Value, DateTimeKind.Utc))
+            : null,
+        v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : null);
 }

@@ -549,9 +549,11 @@ export class AdminApplicationsComponent implements OnInit {
     this.storeApi
       .getApplications({
         page: this.page,
-        pageSize: 10,
+        pageSize: 25,
         search: this.search,
         status: this.statusFilter,
+        sortBy: 'created',
+        sortOrder: 'desc',
         publicOnly: false,
       })
       .subscribe({

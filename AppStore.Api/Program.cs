@@ -112,7 +112,8 @@ using (var scope = app.Services.CreateScope())
     var storage = (FileStorageService)scope.ServiceProvider.GetRequiredService<IFileStorageService>();
     if (db.Database.CanConnect()
         || db.Database.ProviderName?.Contains("SqlServer", StringComparison.OrdinalIgnoreCase) == true
-        || db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+        || db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true
+        || db.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true)
     {
         await DbInitializer.SeedAsync(db, storage.StorageRoot);
     }
@@ -148,6 +149,23 @@ app.UseStaticFiles(new StaticFileOptions
     FileProvider = new PhysicalFileProvider(supportPath),
     RequestPath = "/storage/Support"
 });
+
+// Fallback for /storage/Media/* and /storage/Support/* stored in DB across ephemeral restarts
+app.MapGet("/storage/{folder}/{**filePath}", async (string folder, string filePath, IFileStorageService storage) =>
+{
+    if (!string.Equals(folder, "Media", StringComparison.OrdinalIgnoreCase) &&
+        !string.Equals(folder, "Support", StringComparison.OrdinalIgnoreCase))
+    {
+        return Results.NotFound();
+    }
+
+    var canonicalFolder = string.Equals(folder, "Media", StringComparison.OrdinalIgnoreCase) ? "Media" : "Support";
+    var opened = await storage.OpenStoredFileAsync($"{canonicalFolder}/{filePath}", string.Empty, Path.GetFileName(filePath));
+    if (opened is null)
+        return Results.NotFound();
+
+    return Results.Stream(opened.Value.Stream, opened.Value.ContentType);
+}).AllowAnonymous();
 
 app.UseAuthentication();
 app.UseAuthorization();

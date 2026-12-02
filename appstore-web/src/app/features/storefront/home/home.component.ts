@@ -835,7 +835,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       recent: this.storeApi.getApplications({ collection: 'recent', pageSize: 4 }),
       recommended: this.storeApi.getApplications({ collection: 'recommended', pageSize: 4 }),
       topRated: this.storeApi.getApplications({ collection: 'top-rated', pageSize: 4 }),
-      catalog: this.storeApi.getApplications({ page: 1, pageSize: 60, sortBy: 'downloads', sortOrder: 'desc' }),
+      catalog: this.storeApi.getApplications({ page: 1, pageSize: 100, sortOrder: 'desc' }),
       categories: this.storeApi.getPublicCategories(),
     }).subscribe({
       next: (res) => {

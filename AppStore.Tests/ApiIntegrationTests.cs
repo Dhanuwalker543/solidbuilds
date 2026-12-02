@@ -4,10 +4,12 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AppStore.Application.Common;
 using AppStore.Application.DTOs;
+using AppStore.Infrastructure;
 using AppStore.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AppStore.Tests;
@@ -15,7 +17,7 @@ namespace AppStore.Tests;
 public class CustomWebAppFactory : WebApplicationFactory<Program>
 {
     private readonly string _dbName = $"AppStoreTestDb_{Guid.NewGuid():N}";
-    private readonly string _storageDir = Path.Combine(Path.GetTempPath(), "AppStoreTestStorage", Guid.NewGuid().ToString("N"));
+    public string StorageDir { get; } = Path.Combine(Path.GetTempPath(), "AppStoreTestStorage", Guid.NewGuid().ToString("N"));
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -33,26 +35,28 @@ public class CustomWebAppFactory : WebApplicationFactory<Program>
                 options.UseInMemoryDatabase(_dbName));
         });
 
-        builder.UseSetting("Storage:RootPath", _storageDir);
+        builder.UseSetting("Storage:RootPath", StorageDir);
     }
 
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing && Directory.Exists(_storageDir))
+        if (disposing && Directory.Exists(StorageDir))
         {
-            try { Directory.Delete(_storageDir, true); } catch { }
+            try { Directory.Delete(StorageDir, true); } catch { }
         }
     }
 }
 
 public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
 {
+    private readonly CustomWebAppFactory _factory;
     private readonly HttpClient _client;
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
     public ApiIntegrationTests(CustomWebAppFactory factory)
     {
+        _factory = factory;
         _client = factory.CreateClient();
     }
 
@@ -428,5 +432,111 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
         unblockReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         var unblockRes = await _client.SendAsync(unblockReq);
         Assert.Equal(HttpStatusCode.OK, unblockRes.StatusCode);
+    }
+
+    [Fact]
+    public void PostgresConnectionResolver_ParsesUri_AndPrioritizesDatabaseUrlOverDockerSqlite()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Database:Provider"] = "Sqlite",
+                ["ConnectionStrings:DefaultConnection"] = "Data Source=/app/data/appstore.db",
+                ["DATABASE_URL"] = "postgres://sbuser:p%40ssword%231@ep-cool-cloud.us-east-2.aws.neon.tech:5432/solidbuilds?sslmode=require"
+            })
+            .Build();
+
+        var (provider, connStr) = DependencyInjection.ResolveDatabaseConnection(config);
+        Assert.Equal("PostgreSQL", provider);
+        var parsed = new Npgsql.NpgsqlConnectionStringBuilder(connStr);
+        Assert.Equal("ep-cool-cloud.us-east-2.aws.neon.tech", parsed.Host);
+        Assert.Equal("solidbuilds", parsed.Database);
+        Assert.Equal("sbuser", parsed.Username);
+        Assert.Equal("p@ssword#1", parsed.Password);
+        Assert.Equal(Npgsql.SslMode.Require, parsed.SslMode);
+    }
+
+    [Fact]
+    public async Task StoredAssetsFallback_ServesMediaAndBinaryAfterLocalDiskReset_AndShowsNewestAppFirst()
+    {
+        var token = await AuthenticateAdminAsync();
+
+        // Minimal valid 1x1 PNG bytes
+        var pngBytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+        using var mediaForm = new MultipartFormDataContent();
+        var pngContent = new ByteArrayContent(pngBytes);
+        pngContent.Headers.ContentType = MediaTypeHeaderValue.Parse("image/png");
+        mediaForm.Add(pngContent, "file", "brand-logo.png");
+
+        using var uploadMediaReq = new HttpRequestMessage(HttpMethod.Post, "/api/media/upload?folder=logos") { Content = mediaForm };
+        uploadMediaReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var uploadMediaRes = await _client.SendAsync(uploadMediaReq);
+        Assert.Equal(HttpStatusCode.OK, uploadMediaRes.StatusCode);
+        var mediaJson = JsonDocument.Parse(await uploadMediaRes.Content.ReadAsStringAsync());
+        var logoUrl = mediaJson.RootElement.GetProperty("data").GetProperty("url").GetString()!;
+        Assert.StartsWith("/storage/Media/logos/", logoUrl);
+
+        // Publish a new FileUpload app referencing the uploaded logo
+        using var catsReq = new HttpRequestMessage(HttpMethod.Get, "/api/categories/public");
+        var catsBody = await (await _client.SendAsync(catsReq)).Content.ReadFromJsonAsync<ApiResponse<List<CategoryDto>>>(JsonOpts);
+        var catId = catsBody!.Data![0].Id;
+
+        using var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/applications")
+        {
+            Content = JsonContent.Create(new
+            {
+                name = $"Persistent Build {Guid.NewGuid():N}"[..24],
+                shortDescription = "Verifies database fallback after disk reset",
+                fullDescription = "Verifies newly published apps persist and list first on page 1.",
+                categoryId = catId,
+                logoUrl,
+                currentVersion = "2.1.0",
+                applicationSize = "1.0 KB",
+                minimumRequirements = "64-bit OS",
+                supportedPlatforms = new[] { "Windows" },
+                developerName = "SolidBuilds Ops",
+                publishMethod = "FileUpload",
+                status = "Published"
+            })
+        };
+        createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var createRes = await _client.SendAsync(createReq);
+        Assert.Equal(HttpStatusCode.Created, createRes.StatusCode);
+        var createdApp = (await createRes.Content.ReadFromJsonAsync<ApiResponse<ApplicationDetailDto>>(JsonOpts))!.Data!;
+
+        var zipBytes = "PK\u0005\u0006"u8.ToArray().Concat(new byte[18]).ToArray();
+        using var pkgForm = new MultipartFormDataContent();
+        var binContent = new ByteArrayContent(zipBytes);
+        binContent.Headers.ContentType = MediaTypeHeaderValue.Parse("application/zip");
+        pkgForm.Add(binContent, "file", "persistent-app.zip");
+
+        using var uploadPkgReq = new HttpRequestMessage(HttpMethod.Post, $"/api/applications/{createdApp.Id}/upload") { Content = pkgForm };
+        uploadPkgReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var uploadPkgRes = await _client.SendAsync(uploadPkgReq);
+        Assert.Equal(HttpStatusCode.OK, uploadPkgRes.StatusCode);
+
+        // Simulate ephemeral container disk wipe by deleting uploaded local files
+        foreach (var file in Directory.GetFiles(_factory.StorageDir, "*", SearchOption.AllDirectories))
+        {
+            if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || file.EndsWith("persistent-app.zip", StringComparison.OrdinalIgnoreCase) || file.Contains("Applications"))
+                File.Delete(file);
+        }
+
+        // Media & package binary must still serve seamlessly from StoredAssets DB fallback
+        var logoFetch = await _client.GetAsync(logoUrl);
+        Assert.Equal(HttpStatusCode.OK, logoFetch.StatusCode);
+        Assert.Equal(pngBytes, await logoFetch.Content.ReadAsByteArrayAsync());
+
+        var pkgFetch = await _client.GetAsync($"/api/applications/{createdApp.Id}/file");
+        Assert.Equal(HttpStatusCode.OK, pkgFetch.StatusCode);
+        Assert.Equal(zipBytes, await pkgFetch.Content.ReadAsByteArrayAsync());
+
+        // Newly published app appears first in Admin sorted by created desc & in default catalog order
+        using var adminListReq = new HttpRequestMessage(HttpMethod.Get, "/api/applications?publicOnly=false&sortBy=created&sortOrder=desc&page=1&pageSize=5");
+        adminListReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var adminListRes = await _client.SendAsync(adminListReq);
+        Assert.Equal(HttpStatusCode.OK, adminListRes.StatusCode);
+        var adminItems = (await adminListRes.Content.ReadFromJsonAsync<ApiResponse<List<ApplicationSummaryDto>>>(JsonOpts))!.Data!;
+        Assert.Equal(createdApp.Id, adminItems[0].Id);
     }
 }

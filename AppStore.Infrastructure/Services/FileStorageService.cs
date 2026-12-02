@@ -2,7 +2,11 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using AppStore.Application.Exceptions;
 using AppStore.Application.Interfaces;
+using AppStore.Domain.Entities;
+using AppStore.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AppStore.Infrastructure.Services;
 
@@ -24,12 +28,15 @@ public class FileStorageService : IFileStorageService
     };
 
     private const long MaxAppSizeBytes = 250L * 1024 * 1024; // 250 MB
+    private const long MaxDbAssetBytes = 100L * 1024 * 1024; // 100 MB persisted in DB
     private const long MaxImageSizeBytes = 10L * 1024 * 1024; // 10 MB
 
     private readonly string _storageRoot;
+    private readonly IServiceScopeFactory? _scopeFactory;
 
-    public FileStorageService(IConfiguration configuration)
+    public FileStorageService(IConfiguration configuration, IServiceScopeFactory? scopeFactory = null)
     {
+        _scopeFactory = scopeFactory;
         var configured = configuration["Storage:RootPath"];
         _storageRoot = string.IsNullOrWhiteSpace(configured)
             ? Path.Combine(Directory.GetCurrentDirectory(), "Storage")
@@ -92,7 +99,13 @@ public class FileStorageService : IFileStorageService
         }
 
         var hash = Convert.ToHexString(sha256.Hash!).ToLowerInvariant();
-        return (relativePath.Replace('\\', '/'), safeName, totalBytes, hash);
+        var storageKey = relativePath.Replace('\\', '/');
+        if (totalBytes <= MaxDbAssetBytes)
+        {
+            var data = await File.ReadAllBytesAsync(fullPath, ct);
+            await PersistAssetToDbAsync(storageKey, string.IsNullOrWhiteSpace(contentType) ? InferContentType(safeName) : contentType, data, ct);
+        }
+        return (storageKey, safeName, totalBytes, hash);
     }
 
     public async Task<string> SaveMediaFileAsync(Stream stream, string originalFileName, string folder, CancellationToken ct = default)
@@ -131,7 +144,9 @@ public class FileStorageService : IFileStorageService
             }
         }
 
-        return $"/storage/Media/{cleanFolder}/{safeName}";
+        var storageKey = $"Media/{cleanFolder}/{safeName}";
+        await PersistAssetToDbAsync(storageKey, InferContentType(safeName), await File.ReadAllBytesAsync(fullPath, ct), ct);
+        return $"/storage/{storageKey}";
     }
 
     public async Task<string?> ExtractLogoFromApkAsync(Stream apkStream, string originalFileName, CancellationToken ct = default)
@@ -193,7 +208,9 @@ public class FileStorageService : IFileStorageService
                 var safeName = $"{Guid.NewGuid():N}{ext}";
                 var fullPath = Path.Combine(dir, safeName);
                 await File.WriteAllBytesAsync(fullPath, bytes, ct);
-                return $"/storage/Media/logos/{safeName}";
+                var storageKey = $"Media/logos/{safeName}";
+                await PersistAssetToDbAsync(storageKey, InferContentType(safeName), bytes, ct);
+                return $"/storage/{storageKey}";
             }
         }
         catch (InvalidDataException)
@@ -245,28 +262,145 @@ public class FileStorageService : IFileStorageService
             }
         }
 
-        return $"/storage/Support/{safeName}";
+        var storageKey = $"Support/{safeName}";
+        await PersistAssetToDbAsync(storageKey, InferContentType(safeName), await File.ReadAllBytesAsync(fullPath, ct), ct);
+        return $"/storage/{storageKey}";
     }
 
-    public Task<(Stream Stream, string ContentType, string FileName)?> OpenStoredFileAsync(string relativePath, string contentType, string downloadFileName)
+    public async Task<(Stream Stream, string ContentType, string FileName)?> OpenStoredFileAsync(string relativePath, string contentType, string downloadFileName)
     {
-        var normalized = relativePath.TrimStart('/', '\\').Replace('/', Path.DirectorySeparatorChar);
-        var fullPath = Path.GetFullPath(Path.Combine(_storageRoot, normalized));
-        if (!fullPath.StartsWith(_storageRoot, StringComparison.OrdinalIgnoreCase) || !File.Exists(fullPath))
-            return Task.FromResult<(Stream, string, string)?>(null);
+        var dbKey = NormalizeStorageKey(relativePath);
+        if (string.IsNullOrWhiteSpace(dbKey))
+            return null;
 
-        Stream stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, true);
-        return Task.FromResult<(Stream, string, string)?>((stream, contentType, downloadFileName));
+        var resolvedContentType = string.IsNullOrWhiteSpace(contentType) ? InferContentType(dbKey) : contentType;
+        var resolvedFileName = string.IsNullOrWhiteSpace(downloadFileName) ? Path.GetFileName(dbKey) : downloadFileName;
+
+        var normalized = dbKey.Replace('/', Path.DirectorySeparatorChar);
+        var fullPath = Path.GetFullPath(Path.Combine(_storageRoot, normalized));
+        if (!fullPath.StartsWith(_storageRoot, StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        if (File.Exists(fullPath))
+        {
+            Stream diskStream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, true);
+            return (diskStream, resolvedContentType, resolvedFileName);
+        }
+
+        if (_scopeFactory is null)
+            return null;
+
+        using var scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetService<AppStoreDbContext>();
+        if (db is null)
+            return null;
+
+        var asset = await db.StoredAssets.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.StoragePath == dbKey);
+        if (asset is null || asset.Data.Length == 0)
+            return null;
+
+        try
+        {
+            var dir = Path.GetDirectoryName(fullPath);
+            if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+            await File.WriteAllBytesAsync(fullPath, asset.Data);
+        }
+        catch
+        {
+            // Ephemeral disk may be read-only or racing across workers; serve from DB bytes directly
+        }
+
+        return (new MemoryStream(asset.Data, writable: false),
+            string.IsNullOrWhiteSpace(contentType) ? asset.ContentType : contentType,
+            resolvedFileName);
     }
 
     public void DeleteStoredFileIfExists(string? relativePath)
     {
         if (string.IsNullOrWhiteSpace(relativePath)) return;
-        var clean = relativePath.StartsWith("/storage/", StringComparison.OrdinalIgnoreCase)
-            ? relativePath["/storage/".Length..]
-            : relativePath;
-        var fullPath = Path.GetFullPath(Path.Combine(_storageRoot, clean.Replace('/', Path.DirectorySeparatorChar)));
-        if (fullPath.StartsWith(_storageRoot, StringComparison.OrdinalIgnoreCase) && File.Exists(fullPath))
-            File.Delete(fullPath);
+        var dbKey = NormalizeStorageKey(relativePath);
+        if (!string.IsNullOrWhiteSpace(dbKey))
+        {
+            var fullPath = Path.GetFullPath(Path.Combine(_storageRoot, dbKey.Replace('/', Path.DirectorySeparatorChar)));
+            if (fullPath.StartsWith(_storageRoot, StringComparison.OrdinalIgnoreCase) && File.Exists(fullPath))
+                File.Delete(fullPath);
+
+            if (_scopeFactory is not null)
+            {
+                try
+                {
+                    using var scope = _scopeFactory.CreateScope();
+                    var db = scope.ServiceProvider.GetService<AppStoreDbContext>();
+                    if (db is not null)
+                    {
+                        var asset = db.StoredAssets.FirstOrDefault(x => x.StoragePath == dbKey);
+                        if (asset is not null)
+                        {
+                            db.StoredAssets.Remove(asset);
+                            db.SaveChanges();
+                        }
+                    }
+                }
+                catch
+                {
+                    // Ignore asset deletion failures if DB context is unavailable
+                }
+            }
+        }
     }
+
+    private async Task PersistAssetToDbAsync(string storageKey, string contentType, byte[] data, CancellationToken ct)
+    {
+        if (_scopeFactory is null || data.Length == 0) return;
+
+        using var scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetService<AppStoreDbContext>();
+        if (db is null) return;
+
+        var existing = await db.StoredAssets.FirstOrDefaultAsync(x => x.StoragePath == storageKey, ct);
+        if (existing is not null)
+        {
+            existing.ContentType = contentType;
+            existing.SizeBytes = data.LongLength;
+            existing.Data = data;
+            existing.UpdatedAt = DateTime.UtcNow;
+            db.StoredAssets.Update(existing);
+        }
+        else
+        {
+            await db.StoredAssets.AddAsync(new StoredAsset
+            {
+                StoragePath = storageKey,
+                ContentType = contentType,
+                SizeBytes = data.LongLength,
+                Data = data
+            }, ct);
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    private static string NormalizeStorageKey(string path)
+    {
+        var clean = path.Trim().Replace('\\', '/');
+        if (clean.StartsWith("/storage/", StringComparison.OrdinalIgnoreCase))
+            clean = clean["/storage/".Length..];
+        else if (clean.StartsWith("storage/", StringComparison.OrdinalIgnoreCase))
+            clean = clean["storage/".Length..];
+        return clean.TrimStart('/');
+    }
+
+    private static string InferContentType(string fileName) => Path.GetExtension(fileName).ToLowerInvariant() switch
+    {
+        ".png" => "image/png",
+        ".jpg" or ".jpeg" => "image/jpeg",
+        ".webp" => "image/webp",
+        ".svg" => "image/svg+xml",
+        ".pdf" => "application/pdf",
+        ".txt" or ".log" => "text/plain",
+        ".zip" => "application/zip",
+        ".apk" => "application/vnd.android.package-archive",
+        _ => "application/octet-stream"
+    };
 }
