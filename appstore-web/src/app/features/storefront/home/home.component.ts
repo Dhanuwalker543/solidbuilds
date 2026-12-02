@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -13,7 +13,7 @@ import { CoffeeWidgetComponent } from '../../../shared/components/coffee-widget.
 import { GlassAppCardComponent } from '../../../shared/components/glass-app-card.component';
 import { SearchSuggestionsComponent } from '../../../shared/components/search-suggestions.component';
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-card.component';
-import { ArcScrollDirective, ClipRevealDirective, CursorSpotlightDirective, GsapHeroDirective, GsapScrollDirective, MagneticDirective, ScrollRevealDirective } from '../../../shared/directives/motion.directives';
+import { ClipRevealDirective, CursorSpotlightDirective, GsapHeroDirective, GsapScrollDirective, MagneticDirective, ScrollRevealDirective, SpotlightGroupDirective } from '../../../shared/directives/motion.directives';
 import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
 
 @Component({
@@ -30,162 +30,318 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
     SkeletonLoaderComponent,
     CoffeeWidgetComponent,
     ScrollRevealDirective,
-    ArcScrollDirective,
     GsapHeroDirective,
     GsapScrollDirective,
     ClipRevealDirective,
     MagneticDirective,
     CursorSpotlightDirective,
+    SpotlightGroupDirective,
     CompactNumberPipe,
   ],
   template: `
-    <!-- 01. SWISS EDITORIAL STAGE HERO + ARTWORK SPOTLIGHT -->
-    <section class="relative overflow-hidden swiss-grid-bg pt-8 pb-12 sm:pt-14 sm:pb-18 border-b border-[#D9DADB]/80">
+    <!-- 01. SWISS EDITORIAL HERO + BENTO CAROUSEL STAGE -->
+    <section class="relative overflow-hidden swiss-grid-bg pt-5 pb-9 sm:pt-8 sm:pb-12 border-b border-[#D9DADB]/80">
       <app-ambient-particles></app-ambient-particles>
 
-      <div class="page-shell relative z-10">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-          <!-- Left: Editorial Typography + Search Pill -->
-          <div appGsapHero class="lg:col-span-6 min-w-0 w-full flex flex-col justify-between space-y-6 sm:space-y-8">
-            <div class="space-y-4 sm:space-y-6">
-              <div data-hero-stagger class="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full border border-[#C5C8C7] bg-white/75 text-[11px] font-mono uppercase tracking-[0.18em] text-[#454849]">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#181A1B]"></span>
-                <span>SolidBuilds Release Catalog</span>
-              </div>
-
-              <h1 data-hero-stagger class="text-4xl sm:text-6xl lg:text-[4.25rem] font-semibold tracking-[-0.045em] leading-[0.96] text-[#181A1B]">
-                Essential tools.<br />
-                <span class="text-[#454849] font-normal">Verified builds.</span>
-              </h1>
-
-              <p data-hero-stagger class="text-sm sm:text-base text-[#454849] max-w-lg leading-relaxed">
-                Curated desktop, mobile, and CLI releases for builders — shipped with SHA-256 verification and transparent telemetry.
-              </p>
+      <div class="page-shell relative z-10 space-y-6 sm:space-y-8">
+        <!-- Compact Top Editorial Masthead + Search Bar -->
+        <div appGsapHero class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-end">
+          <div class="lg:col-span-6 min-w-0 space-y-2.5 sm:space-y-3">
+            <div data-hero-stagger class="inline-flex items-center gap-2.5 px-3 py-1 rounded-full border border-[#C5C8C7] bg-white/75 text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#454849]">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#181A1B]"></span>
+              <span>SolidBuilds Release Catalog</span>
             </div>
 
-            <!-- Search Bar + Live Suggestions -->
-            <div data-hero-stagger class="space-y-5">
-              <div #heroSearchBox class="relative max-w-xl z-30">
-                <form (ngSubmit)="submitHeroSearch()" class="glass-surface-strong p-1.5 rounded-2xl sm:rounded-full flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shadow-lg">
-                  <div class="flex items-center gap-2.5 pl-3.5 pr-2 flex-1">
-                    <app-icon name="search" [size]="16" customClass="text-[#454849] shrink-0"></app-icon>
-                    <input
-                      type="text"
-                      [(ngModel)]="heroSearchTerm"
-                      name="heroSearch"
-                      (focus)="openHeroSuggestions()"
-                      (ngModelChange)="onHeroSearchInput($event)"
-                      placeholder="Search SolidBuilds apps, categories..."
-                      autocomplete="off"
-                      class="w-full bg-transparent text-xs sm:text-sm text-[#181A1B] placeholder:text-[#A8AAA7] focus:outline-none py-1.5 sm:py-2"
-                    />
-                  </div>
-                  <div class="flex items-center gap-1.5">
-                    <button type="submit" class="btn-pill-glass !py-2 !px-4 !text-xs flex-1 sm:flex-none">Search</button>
-                    <a routerLink="/applications" appMagnetic class="btn-pill-primary !py-2 !px-4 !text-xs flex-1 sm:flex-none">
-                      <span>Catalog</span>
-                      <app-icon name="arrow-right" [size]="13"></app-icon>
-                    </a>
-                  </div>
-                </form>
-                <app-search-suggestions
-                  [open]="heroSuggestionsOpen()"
-                  [query]="heroSearchTerm"
-                  [suggestions]="heroSuggestions()"
-                  [quickCategories]="categories()"
-                  [loading]="heroSuggestionsLoading()"
-                  (selectApp)="openSuggestedApp($event)"
-                  (selectQuery)="navigateToSearch($event)"
-                  (selectCategory)="navigateToCategory($event)"
-                ></app-search-suggestions>
-              </div>
+            <h1 data-hero-stagger class="text-3xl sm:text-5xl lg:text-[3.35rem] font-semibold tracking-[-0.045em] leading-[0.98] text-[#181A1B]">
+              Essential tools.
+              <span class="text-[#454849] font-normal block sm:inline"> Verified builds.</span>
+            </h1>
 
-              <!-- Platform Architecture Strip -->
-              <div class="pt-4 border-t border-[#D9DADB] flex flex-wrap items-center gap-x-8 gap-y-2 text-xs">
-                <div>
-                  <span class="font-mono font-semibold text-[#181A1B] text-base">100%</span>
-                  <span class="text-[#454849] ml-1.5">SHA-256 Verified</span>
+            <p data-hero-stagger class="text-xs sm:text-sm text-[#454849] max-w-xl leading-relaxed">
+              Curated desktop, mobile, and CLI releases for builders — shipped with SHA-256 verification and transparent telemetry.
+            </p>
+          </div>
+
+          <div data-hero-stagger class="lg:col-span-6 min-w-0 space-y-3">
+            <div #heroSearchBox class="relative z-30">
+              <form (ngSubmit)="submitHeroSearch()" class="glass-surface-strong p-1.5 rounded-2xl sm:rounded-full flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shadow-lg">
+                <div class="flex items-center gap-2.5 pl-3.5 pr-2 flex-1 min-w-0">
+                  <app-icon name="search" [size]="16" customClass="text-[#454849] shrink-0"></app-icon>
+                  <input
+                    type="text"
+                    [(ngModel)]="heroSearchTerm"
+                    name="heroSearch"
+                    (focus)="openHeroSuggestions()"
+                    (ngModelChange)="onHeroSearchInput($event)"
+                    placeholder="Search SolidBuilds apps, categories..."
+                    autocomplete="off"
+                    class="w-full bg-transparent text-xs sm:text-sm text-[#181A1B] placeholder:text-[#A8AAA7] focus:outline-none py-1.5 sm:py-2"
+                  />
                 </div>
-                <div>
-                  <span class="font-mono font-semibold text-[#181A1B] text-base">{{ categories().length || 10 }}</span>
-                  <span class="text-[#454849] ml-1.5">Categories</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="submit" class="btn-pill-glass !py-2 !px-4 !text-xs flex-1 sm:flex-none">Search</button>
+                  <a routerLink="/applications" appMagnetic class="btn-pill-primary !py-2 !px-4 !text-xs flex-1 sm:flex-none">
+                    <span>Catalog</span>
+                    <app-icon name="arrow-right" [size]="13"></app-icon>
+                  </a>
                 </div>
-                <div>
-                  <span class="font-mono font-semibold text-[#181A1B] text-base">6</span>
-                  <span class="text-[#454849] ml-1.5">Platforms</span>
-                </div>
+              </form>
+              <app-search-suggestions
+                [open]="heroSuggestionsOpen()"
+                [query]="heroSearchTerm"
+                [suggestions]="heroSuggestions()"
+                [quickCategories]="categories()"
+                [loading]="heroSuggestionsLoading()"
+                (selectApp)="openSuggestedApp($event)"
+                (selectQuery)="navigateToSearch($event)"
+                (selectCategory)="navigateToCategory($event)"
+              ></app-search-suggestions>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[11px] sm:text-xs">
+              <div>
+                <span class="font-mono font-semibold text-[#181A1B]">100%</span>
+                <span class="text-[#454849] ml-1">SHA-256 Verified</span>
+              </div>
+              <div>
+                <span class="font-mono font-semibold text-[#181A1B]">{{ categories().length || 10 }}</span>
+                <span class="text-[#454849] ml-1">Categories</span>
+              </div>
+              <div>
+                <span class="font-mono font-semibold text-[#181A1B]">6</span>
+                <span class="text-[#454849] ml-1">Platforms</span>
               </div>
             </div>
           </div>
+        </div>
 
-          <!-- Right: Magazine Banner Spotlight Stage -->
-          <div class="lg:col-span-6 min-w-0 w-full flex flex-col gap-3" appArcScroll [arcRadius]="12" [arcRotateFactor]="0.01">
-            @if (loading()) {
+        <!-- Full-Width Microsoft-Store-Style Bento Carousel + Fluent Cursor Glow -->
+        @if (loading()) {
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-7 xl:col-span-8">
               <app-skeleton-loader variant="card"></app-skeleton-loader>
-            } @else if (activeSpotlight(); as spot) {
-              <div appCursorSpotlight class="glass-card-dark w-full max-w-full min-w-0 rounded-3xl overflow-hidden flex-1 flex flex-col justify-between shadow-2xl border border-white/15">
-                <!-- Artwork Banner Vignette OR Logo Colour Smudge + Gradual Blur -->
-                <div class="relative h-48 sm:h-56 w-full overflow-hidden border-b border-white/10 bg-[#121415]">
-                  @if (spot.bannerUrl) {
-                    <img [src]="spot.bannerUrl" [alt]="spot.name" class="w-full h-full object-cover" />
+            </div>
+            <div class="lg:col-span-5 xl:col-span-4 hidden lg:block">
+              <app-skeleton-loader variant="card"></app-skeleton-loader>
+            </div>
+          </div>
+        } @else if (activeCarouselSlide(); as slide) {
+          <div appSpotlightGroup class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
+            <!-- Left Main Bento Carousel (60-66%) -->
+            <div class="lg:col-span-7 xl:col-span-8 min-w-0 flex flex-col">
+              <div
+                class="relative group min-w-0 flex-1"
+                (mouseenter)="carouselPaused.set(true)"
+                (mouseleave)="carouselPaused.set(false)"
+                (touchstart)="onCarouselTouchStart($event)"
+                (touchend)="onCarouselTouchEnd($event)"
+              >
+                <article
+                  [routerLink]="['/applications', slide.id]"
+                  (pointerdown)="selectedTransitionAppId.set(slide.id)"
+                  (click)="selectedTransitionAppId.set(slide.id)"
+                  [style.view-transition-name]="selectedTransitionAppId() === slide.id ? 'sb-selected-app' : null"
+                  appCursorSpotlight
+                  spotlightTone="dark"
+                  class="relative w-full h-[300px] sm:h-[360px] lg:h-[420px] min-w-0 rounded-3xl overflow-hidden border border-white/15 bg-[#141619] cursor-pointer shadow-2xl"
+                >
+                  @if (slide.bannerUrl) {
+                    <img
+                      [src]="slide.bannerUrl"
+                      [alt]="slide.name"
+                      class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                    />
                   } @else {
-                    <img [src]="spot.logoUrl" [alt]="spot.name" class="w-full h-full object-cover logo-smudge-bg" aria-hidden="true" />
+                    <img
+                      [src]="slide.logoUrl"
+                      [alt]="slide.name"
+                      class="absolute inset-0 w-full h-full object-cover logo-smudge-bg"
+                      aria-hidden="true"
+                    />
                   }
-                  <div class="pointer-events-none absolute inset-0 banner-vignette"></div>
-                  <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 gradual-blur-layer bg-gradient-to-t from-[#121415]/95 to-transparent"></div>
-                  <div class="absolute top-3.5 left-3.5 right-3.5 sm:top-4 sm:left-4 sm:right-4 z-10 flex items-center justify-between gap-2 min-w-0">
-                    <span class="px-2.5 sm:px-3 py-1 rounded-full text-[9.5px] sm:text-[10px] font-mono uppercase tracking-[0.16em] bg-[#181A1B]/75 backdrop-blur-md text-[#F4F4F1] border border-white/20 truncate">
-                      Editor's Spotlight
-                    </span>
-                    <div class="flex items-center gap-1 shrink-0">
-                      @for (item of featuredApps(); track item.id; let idx = $index) {
+
+                  <!-- Progressive Left Gradual Blur (Zero Vignette) -->
+                  <div class="pointer-events-none absolute inset-y-0 left-0 w-[90%] sm:w-[70%] gradual-blur-left"></div>
+                  <div class="pointer-events-none absolute inset-x-0 bottom-0 h-28 sm:hidden gradual-blur-bottom"></div>
+
+                  <!-- Caption Block (Left Zone) -->
+                  <div class="relative z-10 h-full p-5 sm:p-8 lg:p-10 flex flex-col justify-between max-w-full sm:max-w-[66%] min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
+                      <span class="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[10px] font-mono uppercase tracking-[0.16em] text-[#F4F4F1] truncate max-w-[200px] sm:max-w-none">
+                        {{ slide.categoryName }} &middot; v{{ slide.currentVersion }}
+                      </span>
+                      <span class="font-mono text-[10.5px] text-[#F4F4F1] px-2 py-0.5 rounded-full bg-white/12 border border-white/15 shrink-0">
+                        {{ slide.averageRating.toFixed(1) }} &#9733;
+                      </span>
+                    </div>
+
+                    <div class="space-y-3 sm:space-y-4 min-w-0">
+                      <div class="flex items-center gap-3 sm:gap-3.5 min-w-0">
+                        <img [src]="slide.logoUrl" [alt]="slide.name" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#F4F4F1] p-0.5 object-cover shrink-0 shadow-lg" />
+                        <div class="min-w-0 flex-1">
+                          <h2 class="text-xl sm:text-3xl lg:text-[2.15rem] font-semibold tracking-tight text-white truncate">
+                            {{ slide.name }}
+                          </h2>
+                          <p class="text-[11px] font-mono text-[#D9DADB] truncate">{{ slide.totalDownloads | compactNumber }} downloads</p>
+                        </div>
+                      </div>
+
+                      <p class="text-xs sm:text-sm text-[#E8E9E7] leading-relaxed line-clamp-2 break-words">
+                        {{ slide.shortDescription }}
+                      </p>
+
+                      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-0.5">
                         <button
                           type="button"
-                          (click)="spotlightIndex.set(idx)"
-                          class="w-6.5 h-6.5 sm:w-7 sm:h-7 rounded-full text-[11px] font-mono transition-all cursor-pointer border backdrop-blur-md"
-                          [class]="spotlightIndex() === idx
-                            ? 'btn-solid-light border-[#F4F4F1]'
-                            : 'bg-[#181A1B]/60 text-[#D9DADB] border-white/25 hover:border-white/60'"
+                          (click)="$event.stopPropagation(); handleDownload(slide)"
+                          class="py-2 px-4 sm:px-5 rounded-full btn-solid-light text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-md"
                         >
-                          {{ idx + 1 }}
+                          <app-icon name="download" [size]="13"></app-icon>
+                          <span>Get Release</span>
                         </button>
-                      }
-                    </div>
-                  </div>
-                </div>
-
-                <div class="p-4 sm:p-6 space-y-4 min-w-0 w-full">
-                  <div class="flex items-center justify-between gap-2.5 sm:gap-4 min-w-0">
-                    <div class="flex items-center gap-3 sm:gap-3.5 min-w-0 flex-1">
-                      <img [src]="spot.logoUrl" [alt]="spot.name" class="w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-[#F4F4F1] p-0.5 object-cover shrink-0 shadow" />
-                      <div class="min-w-0 flex-1">
-                        <p class="text-[10px] font-mono text-[#A8AAA7] uppercase tracking-wider sm:tracking-widest truncate">{{ spot.categoryName }} · v{{ spot.currentVersion }}</p>
-                        <h2 class="text-lg sm:text-2xl font-semibold text-[#F4F4F1] truncate">{{ spot.name }}</h2>
+                        <a
+                          [routerLink]="['/applications', slide.id]"
+                          (click)="$event.stopPropagation()"
+                          class="py-2 px-4 rounded-full border border-white/30 bg-white/10 backdrop-blur-sm text-xs font-medium text-[#F4F4F1] hover:bg-white/20 transition-all"
+                        >
+                          Details
+                        </a>
                       </div>
                     </div>
-                    <span class="font-mono text-xs text-[#F4F4F1] px-2.5 py-1 rounded-full bg-white/10 border border-white/15 shrink-0">
-                      {{ spot.averageRating.toFixed(1) }} &#9733;
-                    </span>
                   </div>
+                </article>
 
-                  <p class="text-xs sm:text-sm text-[#D9DADB] leading-relaxed line-clamp-2 break-words">
-                    {{ spot.shortDescription }}
-                  </p>
+                @if (carouselSlides().length > 1) {
+                  <!-- Left / Right Carousel Arrows -->
+                  <button
+                    type="button"
+                    (click)="$event.stopPropagation(); prevSlide()"
+                    aria-label="Previous spotlight app"
+                    class="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 z-30 w-8 h-8 rounded-full bg-[#181A1B]/70 backdrop-blur-md border border-white/25 text-white inline-flex items-center justify-center opacity-85 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-[#181A1B] transition-all cursor-pointer shadow-lg"
+                  >
+                    <app-icon name="chevron-left" [size]="15"></app-icon>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="$event.stopPropagation(); nextSlide()"
+                    aria-label="Next spotlight app"
+                    class="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 z-30 w-8 h-8 rounded-full bg-[#181A1B]/70 backdrop-blur-md border border-white/25 text-white inline-flex items-center justify-center opacity-85 lg:opacity-0 lg:group-hover:opacity-100 hover:bg-[#181A1B] transition-all cursor-pointer shadow-lg"
+                  >
+                    <app-icon name="chevron-right" [size]="15"></app-icon>
+                  </button>
+                }
+              </div>
 
-                  <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 pt-1">
-                    <button type="button" (click)="handleDownload(spot)" class="flex-1 min-w-0 py-2.5 px-4 sm:px-5 rounded-full btn-solid-light text-xs font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-2">
-                      <app-icon name="download" [size]="14"></app-icon>
-                      <span class="truncate">Download Release</span>
-                    </button>
-                    <a [routerLink]="['/applications', spot.id]" class="py-2.5 px-4 rounded-full border border-white/25 text-xs text-[#F4F4F1] hover:bg-white/10 transition-all shrink-0">
-                      Inspect
-                    </a>
-                  </div>
+              @if (carouselSlides().length > 1) {
+                <!-- Centered Pill Progress Dots below Carousel -->
+                <div class="mt-3 flex items-center justify-center gap-1.5" role="tablist" aria-label="Featured carousel slides">
+                  @for (item of carouselSlides(); track item.id; let idx = $index) {
+                    <button
+                      type="button"
+                      (click)="goToSlide(idx)"
+                      [attr.aria-label]="'Show ' + item.name"
+                      class="h-1.5 rounded-full transition-all duration-300 cursor-pointer"
+                      [class]="(activeSlideIndex() % carouselSlides().length) === idx
+                        ? 'w-6 bg-[#181A1B]'
+                        : 'w-1.5 bg-[#A8AAA7]/60 hover:bg-[#454849]'"
+                    ></button>
+                  }
                 </div>
+              }
+            </div>
+
+            <!-- Right 3-Card Bento Highlight Stack (Top Wide + 2 Bottom Compact) -->
+            @if (sideTopApp(); as topApp) {
+              <div class="lg:col-span-5 xl:col-span-4 min-w-0 flex flex-col gap-3.5 sm:gap-4 lg:h-[420px]">
+                <!-- Top Wide Bento Tile -->
+                <article
+                  [routerLink]="['/applications', topApp.id]"
+                  (pointerdown)="selectedTransitionAppId.set(topApp.id)"
+                  (click)="selectedTransitionAppId.set(topApp.id)"
+                  [style.view-transition-name]="selectedTransitionAppId() === topApp.id ? 'sb-selected-app' : null"
+                  appCursorSpotlight
+                  spotlightTone="dark"
+                  class="relative w-full h-[180px] sm:h-[205px] lg:flex-[1.12] min-w-0 rounded-3xl overflow-hidden border border-white/15 bg-[#141619] cursor-pointer group shadow-xl flex flex-col justify-between"
+                >
+                  @if (topApp.bannerUrl) {
+                    <img
+                      [src]="topApp.bannerUrl"
+                      [alt]="topApp.name"
+                      class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                    />
+                  } @else {
+                    <img
+                      [src]="topApp.logoUrl"
+                      [alt]="topApp.name"
+                      class="absolute inset-0 w-full h-full object-cover logo-smudge-bg"
+                      aria-hidden="true"
+                    />
+                  }
+                  <div class="pointer-events-none absolute inset-y-0 left-0 w-[82%] gradual-blur-left"></div>
+
+                  <div class="relative z-10 p-4 sm:p-5 h-full flex flex-col justify-between max-w-[78%] min-w-0">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <img [src]="topApp.logoUrl" [alt]="topApp.name" class="w-9 h-9 rounded-xl bg-[#F4F4F1] p-0.5 object-cover shrink-0 shadow" />
+                      <span class="text-[9.5px] font-mono uppercase tracking-[0.16em] text-[#D9DADB] truncate">{{ topApp.categoryName }}</span>
+                    </div>
+                    <div class="space-y-2 min-w-0">
+                      <h3 class="text-lg sm:text-xl font-semibold text-white truncate">{{ topApp.name }}</h3>
+                      <p class="text-[11px] text-[#E8E9E7] line-clamp-2 break-words leading-snug">{{ topApp.shortDescription }}</p>
+                      <button
+                        type="button"
+                        (click)="$event.stopPropagation(); handleDownload(topApp)"
+                        class="py-1 px-3.5 rounded-full btn-solid-light text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1"
+                      >
+                        <span>Get</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+
+                <!-- Bottom 2 Compact Bento Tiles -->
+                @if (sideBottomApps().length > 0) {
+                  <div class="grid grid-cols-2 gap-3 sm:gap-4 h-[156px] sm:h-[175px] lg:flex-[0.88] min-w-0">
+                    @for (bApp of sideBottomApps(); track bApp.id) {
+                      <article
+                        [routerLink]="['/applications', bApp.id]"
+                        (pointerdown)="selectedTransitionAppId.set(bApp.id)"
+                        (click)="selectedTransitionAppId.set(bApp.id)"
+                        [style.view-transition-name]="selectedTransitionAppId() === bApp.id ? 'sb-selected-app' : null"
+                        appCursorSpotlight
+                        spotlightTone="dark"
+                        class="relative w-full h-full min-w-0 rounded-2xl sm:rounded-3xl overflow-hidden border border-white/15 bg-[#141619] cursor-pointer group shadow-lg flex flex-col justify-end"
+                      >
+                        @if (bApp.bannerUrl) {
+                          <img
+                            [src]="bApp.bannerUrl"
+                            [alt]="bApp.name"
+                            class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                          />
+                        } @else {
+                          <img
+                            [src]="bApp.logoUrl"
+                            [alt]="bApp.name"
+                            class="absolute inset-0 w-full h-full object-cover logo-smudge-bg"
+                            aria-hidden="true"
+                          />
+                        }
+                        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-[74%] gradual-blur-bottom"></div>
+
+                        <div class="relative z-10 p-3 sm:p-4 flex items-center gap-2 min-w-0">
+                          <img [src]="bApp.logoUrl" [alt]="bApp.name" class="w-8 h-8 rounded-lg bg-[#F4F4F1] p-0.5 object-cover shrink-0 shadow" />
+                          <div class="min-w-0 flex-1">
+                            <span class="text-[9px] font-mono uppercase tracking-wider text-[#C5C8C7] block truncate">{{ bApp.categoryName }}</span>
+                            <h4 class="text-xs sm:text-sm font-semibold text-white truncate">{{ bApp.name }}</h4>
+                          </div>
+                        </div>
+                      </article>
+                    }
+                  </div>
+                }
               </div>
             }
           </div>
-        </div>
+        }
       </div>
     </section>
 
@@ -219,7 +375,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
 
         <!-- Desktop: Balanced Apple Today Bento (100% Full Width, Zero Empty Spaces) -->
         @if (featuredApps().length > 0) {
-          <div class="hidden md:grid md:grid-cols-12 gap-5">
+          <div appSpotlightGroup class="hidden md:grid md:grid-cols-12 gap-5">
             @for (app of featuredApps().slice(0, 4); track app.id; let idx = $index) {
               <article
                 [routerLink]="['/applications', app.id]"
@@ -227,6 +383,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                 (click)="selectedTransitionAppId.set(app.id)"
                 [style.view-transition-name]="selectedTransitionAppId() === app.id ? 'sb-selected-app' : null"
                 appCursorSpotlight
+                spotlightTone="dark"
                 [class]="featuredBentoClass(featuredApps().slice(0, 4).length, idx)"
                 class="relative rounded-3xl overflow-hidden border border-[#C5C8C7]/70 flex flex-col justify-end cursor-pointer group shadow-lg bg-[#141517]"
               >
@@ -235,8 +392,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                 } @else {
                   <img [src]="app.logoUrl" [alt]="app.name" class="absolute inset-0 w-full h-full object-cover logo-smudge-bg" loading="lazy" aria-hidden="true" />
                 }
-                <div class="pointer-events-none absolute inset-0 banner-vignette"></div>
-                <div class="pointer-events-none absolute inset-x-0 bottom-0 h-44 gradual-blur-layer bg-gradient-to-t from-[#121415]/95 via-[#121415]/55 to-transparent"></div>
+                <div class="pointer-events-none absolute inset-x-0 bottom-0 h-44 gradual-blur-bottom"></div>
 
                 <div class="relative z-10 p-6 flex items-end justify-between gap-4">
                   <div class="flex items-center gap-3.5 min-w-0">
@@ -397,7 +553,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
             </div>
             <a routerLink="/applications" [queryParams]="{ collection: 'recommended' }" class="btn-pill-glass !text-xs">View All</a>
           </div>
-          <div class="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-6 md:overflow-visible">
+          <div appSpotlightGroup class="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-6 md:overflow-visible">
             @for (app of recommendedApps(); track app.id) {
               <div class="shrink-0 md:shrink">
                 <app-glass-card [app]="app" (downloadRequested)="handleDownload($event)"></app-glass-card>
@@ -414,7 +570,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
             </div>
             <a routerLink="/applications" [queryParams]="{ sortBy: 'rating' }" class="btn-pill-glass !text-xs">Explore Directory</a>
           </div>
-          <div class="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-6 md:overflow-visible">
+          <div appSpotlightGroup class="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-6 md:overflow-visible">
             @for (app of topRatedApps(); track app.id) {
               <div class="shrink-0 md:shrink">
                 <app-glass-card [app]="app" (downloadRequested)="handleDownload($event)"></app-glass-card>
@@ -448,7 +604,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
     </div>
   `,
 })
-export class HomeComponent implements OnInit {
+export class HomeComponent implements OnInit, OnDestroy {
   private readonly storeApi = inject(StoreApiService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -470,8 +626,38 @@ export class HomeComponent implements OnInit {
     }
     return Array.from(map.values()).slice(0, 12);
   });
-  readonly spotlightIndex = signal(0);
+  readonly carouselPool = computed<ApplicationSummary[]>(() => {
+    const map = new Map<number, ApplicationSummary>();
+    for (const list of [this.featuredApps(), this.trendingApps(), this.mostDownloadedApps(), this.recommendedApps()]) {
+      for (const item of list) {
+        if (!map.has(item.id)) map.set(item.id, item);
+      }
+    }
+    return Array.from(map.values());
+  });
+  readonly carouselSlides = computed<ApplicationSummary[]>(() => this.carouselPool().slice(0, 5));
+  readonly activeSlideIndex = signal(0);
+  readonly carouselPaused = signal(false);
+  readonly activeCarouselSlide = computed<ApplicationSummary | null>(() => {
+    const slides = this.carouselSlides();
+    if (!slides.length) return null;
+    return slides[this.activeSlideIndex() % slides.length];
+  });
+  readonly sideTopApp = computed<ApplicationSummary | null>(() => {
+    const pool = this.carouselPool();
+    if (pool.length <= 1) return null;
+    const picked = pool.find((a) => !this.carouselSlides().slice(0, 1).some((s) => s.id === a.id));
+    return picked ?? pool[1] ?? null;
+  });
+  readonly sideBottomApps = computed<ApplicationSummary[]>(() => {
+    const pool = this.carouselPool();
+    const top = this.sideTopApp();
+    const leadId = this.carouselSlides()[0]?.id;
+    return pool.filter((a) => a.id !== top?.id && a.id !== leadId).slice(0, 2);
+  });
   readonly selectedTransitionAppId = signal<number | null>(null);
+  private carouselTimer?: ReturnType<typeof setInterval>;
+  private touchStartX = 0;
 
   featuredBentoClass(total: number, index: number): string {
     if (total === 1) return 'md:col-span-12 h-80';
@@ -513,12 +699,6 @@ export class HomeComponent implements OnInit {
       });
   }
 
-  activeSpotlight(): ApplicationSummary | null {
-    const list = this.featuredApps();
-    if (!list.length) return null;
-    return list[this.spotlightIndex() % list.length];
-  }
-
   ngOnInit(): void {
     forkJoin({
       featured: this.storeApi.getApplications({ collection: 'featured', pageSize: 4 }),
@@ -540,12 +720,62 @@ export class HomeComponent implements OnInit {
         this.popularSuggestions = (res.mostDownloaded.data ?? res.featured.data ?? []).slice(0, 5);
         this.heroSuggestions.set(this.popularSuggestions);
         this.loading.set(false);
+        this.startCarouselAutoplay();
       },
       error: () => {
         this.loading.set(false);
         this.toast.error('Failed to load catalog', 'Check that the API server is running.');
       },
     });
+  }
+
+  ngOnDestroy(): void {
+    if (this.carouselTimer) clearInterval(this.carouselTimer);
+  }
+
+  private startCarouselAutoplay(): void {
+    if (this.carouselTimer) clearInterval(this.carouselTimer);
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    this.carouselTimer = setInterval(() => {
+      const len = this.carouselSlides().length;
+      if (len > 1 && !this.carouselPaused()) {
+        this.activeSlideIndex.update((i) => (i + 1) % len);
+      }
+    }, 5500);
+  }
+
+  nextSlide(): void {
+    const len = this.carouselSlides().length;
+    if (len < 2) return;
+    this.activeSlideIndex.update((i) => (i + 1) % len);
+    this.startCarouselAutoplay();
+  }
+
+  prevSlide(): void {
+    const len = this.carouselSlides().length;
+    if (len < 2) return;
+    this.activeSlideIndex.update((i) => (i - 1 + len) % len);
+    this.startCarouselAutoplay();
+  }
+
+  goToSlide(idx: number): void {
+    this.activeSlideIndex.set(idx);
+    this.startCarouselAutoplay();
+  }
+
+  onCarouselTouchStart(e: TouchEvent): void {
+    this.touchStartX = e.changedTouches[0]?.clientX ?? 0;
+  }
+
+  onCarouselTouchEnd(e: TouchEvent): void {
+    const endX = e.changedTouches[0]?.clientX ?? 0;
+    const dx = endX - this.touchStartX;
+    if (Math.abs(dx) > 42) {
+      if (dx < 0) this.nextSlide();
+      else this.prevSlide();
+    }
   }
 
   @HostListener('document:click', ['$event'])

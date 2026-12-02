@@ -1,13 +1,14 @@
 import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApplicationSummary } from '../../core/models/api.models';
+import { CursorSpotlightDirective } from '../directives/motion.directives';
 import { CompactNumberPipe } from '../pipes/format.pipes';
 import { AppIconComponent } from './app-icon.component';
 
 @Component({
   selector: 'app-glass-card',
   standalone: true,
-  imports: [RouterLink, CompactNumberPipe, AppIconComponent],
+  imports: [RouterLink, CompactNumberPipe, AppIconComponent, CursorSpotlightDirective],
   template: `
     <!-- Mobile View (< md): Compact Icon + Title + Rating Tile matching mobile store reference -->
     <a
@@ -48,9 +49,10 @@ import { AppIconComponent } from './app-icon.component';
       (pointerdown)="selectedTransition.set(true)"
       (click)="selectedTransition.set(true)"
       [style.view-transition-name]="selectedTransition() ? 'sb-selected-app' : null"
+      appCursorSpotlight
       class="hidden md:flex glass-card flex-col justify-between h-full group relative overflow-hidden cursor-pointer"
     >
-      <!-- Top Vignette Artwork Strip (Gradual Blur Banner OR Diffused Logo Colour Smudge) -->
+      <!-- Top Gradual Blur Banner OR Diffused Logo Colour Smudge -->
       <div class="relative h-28 w-full bg-[#181A1B] border-b border-[#D9DADB]/70 overflow-hidden shrink-0">
         @if (app.bannerUrl) {
           <img
@@ -68,8 +70,7 @@ import { AppIconComponent } from './app-icon.component';
             aria-hidden="true"
           />
         }
-        <div class="pointer-events-none absolute inset-0 banner-vignette"></div>
-        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-14 gradual-blur-layer bg-gradient-to-t from-[#121415]/60 to-transparent"></div>
+        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 gradual-blur-bottom"></div>
         <span class="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#181A1B]/75 backdrop-blur-md text-[10px] font-mono text-[#F4F4F1] border border-white/15">
           <app-icon name="star" [size]="10" [filled]="true"></app-icon>
           {{ app.averageRating > 0 ? app.averageRating.toFixed(1) : 'New' }}

@@ -200,6 +200,9 @@ export class CursorSpotlightDirective implements OnInit {
   private readonly el = inject(ElementRef<HTMLElement>);
   private readonly renderer = inject(Renderer2);
   private enabled = false;
+  private insideGroup = false;
+
+  @Input() spotlightTone: 'light' | 'dark' | 'auto' = 'auto';
 
   ngOnInit(): void {
     this.enabled =
@@ -207,23 +210,98 @@ export class CursorSpotlightDirective implements OnInit {
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
       window.matchMedia('(pointer: fine)').matches;
     this.renderer.addClass(this.el.nativeElement, 'spotlight-card');
+    if (this.spotlightTone === 'dark') {
+      this.renderer.addClass(this.el.nativeElement, 'spotlight-card-dark');
+    }
+    this.insideGroup = Boolean(this.el.nativeElement.closest('[appSpotlightGroup]'));
   }
 
   @HostListener('mousemove', ['$event'])
   onMouseMove(e: MouseEvent): void {
-    if (!this.enabled) return;
+    if (!this.enabled || this.insideGroup) return;
     const rect = this.el.nativeElement.getBoundingClientRect();
     const x = `${(e.clientX - rect.left).toFixed(0)}px`;
     const y = `${(e.clientY - rect.top).toFixed(0)}px`;
     this.el.nativeElement.style.setProperty('--spot-x', x);
     this.el.nativeElement.style.setProperty('--spot-y', y);
-    this.renderer.setStyle(this.el.nativeElement, '--spot-opacity', '1');
+    this.el.nativeElement.style.setProperty('--spot-opacity', '1');
+    this.el.nativeElement.style.setProperty('--spot-border-opacity', '1');
+  }
+
+  @HostListener('mouseleave')
+  onMouseLeave(): void {
+    if (!this.enabled || this.insideGroup) return;
+    this.el.nativeElement.style.setProperty('--spot-opacity', '0');
+    this.el.nativeElement.style.setProperty('--spot-border-opacity', '0');
+  }
+}
+
+@Directive({
+  selector: '[appSpotlightGroup]',
+  standalone: true,
+})
+export class SpotlightGroupDirective implements OnInit, OnDestroy {
+  private readonly el = inject(ElementRef<HTMLElement>);
+  private enabled = false;
+  private rafId?: number;
+
+  ngOnInit(): void {
+    this.enabled =
+      typeof window !== 'undefined' &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      window.matchMedia('(pointer: fine)').matches;
+  }
+
+  @HostListener('mousemove', ['$event'])
+  onMouseMove(e: MouseEvent): void {
+    if (!this.enabled) return;
+    const cx = e.clientX;
+    const cy = e.clientY;
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+    this.rafId = requestAnimationFrame(() => this.updateCards(cx, cy));
   }
 
   @HostListener('mouseleave')
   onMouseLeave(): void {
     if (!this.enabled) return;
-    this.el.nativeElement.style.setProperty('--spot-opacity', '0');
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+    const cards = this.el.nativeElement.querySelectorAll('.spotlight-card') as NodeListOf<HTMLElement>;
+    cards.forEach((card) => {
+      card.style.setProperty('--spot-opacity', '0');
+      card.style.setProperty('--spot-border-opacity', '0');
+    });
+  }
+
+  private updateCards(cx: number, cy: number): void {
+    const proximity = 150;
+    const cards = this.el.nativeElement.querySelectorAll('.spotlight-card') as NodeListOf<HTMLElement>;
+    cards.forEach((card) => {
+      const rect = card.getBoundingClientRect();
+      const x = cx - rect.left;
+      const y = cy - rect.top;
+      card.style.setProperty('--spot-x', `${x.toFixed(0)}px`);
+      card.style.setProperty('--spot-y', `${y.toFixed(0)}px`);
+
+      const dx = Math.max(0, rect.left - cx, cx - rect.right);
+      const dy = Math.max(0, rect.top - cy, cy - rect.bottom);
+      const dist = Math.hypot(dx, dy);
+
+      if (dist === 0) {
+        card.style.setProperty('--spot-opacity', '1');
+        card.style.setProperty('--spot-border-opacity', '1');
+      } else if (dist < proximity) {
+        const borderAlpha = (1 - dist / proximity) * 0.92;
+        card.style.setProperty('--spot-opacity', '0');
+        card.style.setProperty('--spot-border-opacity', borderAlpha.toFixed(2));
+      } else {
+        card.style.setProperty('--spot-opacity', '0');
+        card.style.setProperty('--spot-border-opacity', '0');
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    if (this.rafId) cancelAnimationFrame(this.rafId);
   }
 }
 

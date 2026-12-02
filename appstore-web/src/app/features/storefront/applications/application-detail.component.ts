@@ -55,8 +55,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
             } @else {
               <img [src]="item.logoUrl" [alt]="item.name" class="absolute inset-0 w-full h-full object-cover logo-smudge-bg" aria-hidden="true" />
             }
-            <div class="pointer-events-none absolute inset-0 banner-vignette"></div>
-            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-36 sm:h-44 gradual-blur-layer bg-gradient-to-t from-[#121415]/92 via-[#121415]/45 to-transparent"></div>
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-40 sm:h-48 gradual-blur-bottom"></div>
 
             <div class="relative z-10 w-full p-5 sm:p-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
               <div class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 min-w-0">
