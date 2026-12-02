@@ -1,15 +1,27 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
+import { Component } from '@angular/core';
 import { App } from './app';
 import { AuthService } from './core/auth/auth.service';
 import { CompactNumberPipe } from './shared/pipes/format.pipes';
 
+@Component({ standalone: true, template: '' })
+class DummyRouteComponent {}
+
 describe('SolidBuilds Core', () => {
   beforeEach(async () => {
+    localStorage.clear();
+    sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([]), provideHttpClient()],
+      providers: [
+        provideRouter([
+          { path: 'admin/login', component: DummyRouteComponent },
+          { path: 'admin/settings', component: DummyRouteComponent },
+        ]),
+        provideHttpClient(),
+      ],
     }).compileComponents();
   });
 
@@ -33,5 +45,59 @@ describe('SolidBuilds Core', () => {
     expect(pipe.transform(18420)).toBe('18.4K');
     expect(pipe.transform(1250000)).toBe('1.3M');
     expect(pipe.transform(420)).toBe('420');
+  });
+
+  it('rejects expired admin sessions and redirects to /admin/login', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/admin/settings');
+    localStorage.setItem(
+      'atelier_admin_session_v1',
+      JSON.stringify({
+        token: 'expired-jwt',
+        expiresAt: new Date(Date.now() - 60_000).toISOString(),
+        user: {
+          id: 1,
+          fullName: 'SolidBuilds Administrator',
+          email: 'ops.admin@solidbuilds.io',
+          age: 28,
+          isBlocked: false,
+          roles: ['Admin'],
+        },
+      }),
+    );
+
+    const auth = TestBed.inject(AuthService);
+    const navigateSpy = vi.spyOn(router, 'navigate');
+
+    expect(auth.ensureValidAdminSession()).toBe(false);
+    expect(localStorage.getItem('atelier_admin_session_v1')).toBeNull();
+
+    auth.verifyAdminSessionWithServer();
+    expect(navigateSpy).toHaveBeenCalledWith(['/admin/login'], {
+      queryParams: { returnUrl: '/admin/settings' },
+    });
+  });
+
+  it('accepts valid non-expired admin session across hydration', () => {
+    localStorage.setItem(
+      'atelier_admin_session_v1',
+      JSON.stringify({
+        token: 'valid-jwt',
+        expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        user: {
+          id: 1,
+          fullName: 'SolidBuilds Administrator',
+          email: 'ops.admin@solidbuilds.io',
+          age: 28,
+          isBlocked: false,
+          roles: ['Admin'],
+        },
+      }),
+    );
+
+    const auth = TestBed.inject(AuthService);
+    expect(auth.ensureValidAdminSession()).toBe(true);
+    expect(auth.isAdminAuthenticated()).toBe(true);
+    expect(auth.getAdminToken()).toBe('valid-jwt');
   });
 });

@@ -158,9 +158,10 @@ export class AuthService implements OnDestroy {
     this._nowTick.set(Date.now());
     const sess = this._adminSession();
     if (sess && this.isExpired(sess)) {
-      this.clearAdminStorage();
       if (this.router.url.startsWith('/admin') && !this.router.url.startsWith('/admin/login')) {
         this.handleAdminSessionExpired(this.router.url);
+      } else {
+        this.clearAdminStorage();
       }
     }
     const userSess = this._userSession();
@@ -364,9 +365,7 @@ export class AuthService implements OnDestroy {
   }
 
   logoutAdmin(): void {
-    localStorage.removeItem(ADMIN_SESSION_KEY);
-    sessionStorage.removeItem(ADMIN_SESSION_KEY);
-    this._adminSession.set(null);
+    this.clearAdminStorage();
     this.router.navigate(['/admin/login']);
   }
 

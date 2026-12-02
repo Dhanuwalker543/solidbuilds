@@ -134,7 +134,7 @@ import { ToastService } from '../../../core/services/toast.service';
         </label>
 
         <!-- Test SMTP Row -->
-        <div class="p-4 rounded-2xl bg-[#E8E9E7]/70 border border-[#C5C8C7]/70 space-y-3">
+        <div class="p-4 rounded-2xl bg-[var(--glass-bg-subtle)] border border-[var(--glass-border)] space-y-3">
           <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#252728]">Verify SMTP Delivery</span>
           <div class="flex flex-col sm:flex-row gap-2.5">
             <input
