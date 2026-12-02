@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -127,33 +127,49 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
           </div>
         </div>
 
-        <!-- Mobile / Tablet Centered Notch (< lg) -->
-        <div class="lg:hidden flex justify-center px-5 pointer-events-none">
-          <div class="notch-bar pointer-events-auto px-3.5 py-1.5 flex items-center gap-3 max-w-[calc(100vw-44px)]">
-            <a routerLink="/" class="flex items-center gap-2 shrink-0">
+        <!-- Mobile / Tablet Centered Notch (< lg): Brand, About, Support, Theme, Login / Register -->
+        <div class="lg:hidden flex justify-center px-3 sm:px-5 pointer-events-none">
+          <div class="notch-bar pointer-events-auto px-2.5 sm:px-4 py-1.5 flex items-center gap-1.5 sm:gap-3 max-w-[calc(100vw-24px)]">
+            <a routerLink="/" class="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <span
                 class="w-6 h-6 rounded-lg flex items-center justify-center font-mono text-[10px] font-semibold"
                 style="background-color: var(--notch-chip); color: var(--notch-fg);"
               >
                 SB
               </span>
-              <span class="text-xs font-semibold tracking-tight whitespace-nowrap" style="color: var(--notch-fg);">
+              <span class="hidden min-[540px]:inline text-xs font-semibold tracking-tight whitespace-nowrap" style="color: var(--notch-fg);">
                 SolidBuilds
               </span>
             </a>
 
             <span class="h-3.5 w-px shrink-0" style="background-color: var(--notch-divider);"></span>
 
-            <div class="flex items-center gap-1.5 shrink-0">
+            <nav class="flex items-center gap-0.5 sm:gap-1 shrink-0" aria-label="Mobile top navigation">
+              @for (item of mobileTopNavItems; track item.path) {
+                <a
+                  [routerLink]="item.path"
+                  routerLinkActive="notch-link-active"
+                  [routerLinkActiveOptions]="{ exact: item.exact }"
+                  class="px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-medium opacity-70 hover:opacity-100 transition-all whitespace-nowrap"
+                  style="color: var(--notch-fg);"
+                >
+                  {{ item.label }}
+                </a>
+              }
+            </nav>
+
+            <span class="h-3.5 w-px shrink-0" style="background-color: var(--notch-divider);"></span>
+
+            <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
               <button
                 type="button"
                 (click)="theme.toggle()"
-                class="w-7 h-7 rounded-full inline-flex items-center justify-center opacity-85 hover:opacity-100 transition-opacity cursor-pointer"
+                class="w-6.5 h-6.5 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center opacity-85 hover:opacity-100 transition-opacity cursor-pointer"
                 style="background-color: var(--notch-chip); color: var(--notch-fg);"
                 [title]="theme.mode() === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'"
                 aria-label="Toggle color theme"
               >
-                <app-icon [name]="theme.mode() === 'light' ? 'moon' : 'sun'" [size]="13"></app-icon>
+                <app-icon [name]="theme.mode() === 'light' ? 'moon' : 'sun'" [size]="12"></app-icon>
               </button>
 
               <button
@@ -170,61 +186,50 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
               @if (auth.isUserAuthenticated()) {
                 <a
                   routerLink="/profile"
-                  class="inline-flex items-center justify-center rounded-full p-0.5 opacity-90 hover:opacity-100 transition-opacity"
+                  class="inline-flex items-center gap-1.5 pl-0.5 pr-1.5 sm:pr-2.5 py-0.5 rounded-full text-[11px] font-medium opacity-90 hover:opacity-100 transition-opacity"
                   style="background-color: var(--notch-chip); color: var(--notch-fg);"
                   aria-label="User profile"
                 >
                   @if (auth.currentUser()?.profilePictureUrl) {
-                    <img [src]="auth.currentUser()!.profilePictureUrl" alt="Avatar" class="w-6 h-6 rounded-full object-cover" />
+                    <img [src]="auth.currentUser()!.profilePictureUrl" alt="Avatar" class="w-5.5 h-5.5 rounded-full object-cover" />
                   } @else {
                     <span
-                      class="w-6 h-6 rounded-full text-[9px] flex items-center justify-center font-semibold"
+                      class="w-5.5 h-5.5 rounded-full text-[9px] flex items-center justify-center font-semibold"
                       style="background-color: var(--notch-fg); color: var(--notch-bg);"
                     >
                       {{ auth.currentUser()?.fullName?.charAt(0) }}
                     </span>
                   }
+                  <span class="hidden sm:inline max-w-[76px] truncate">{{ auth.currentUser()?.fullName }}</span>
+                </a>
+                <button
+                  type="button"
+                  (click)="auth.logoutUser()"
+                  class="px-1.5 sm:px-2 py-1 rounded-full text-[10.5px] font-medium opacity-70 hover:opacity-100 transition-opacity cursor-pointer whitespace-nowrap"
+                  style="color: var(--notch-fg);"
+                >
+                  Sign out
+                </button>
+              } @else {
+                <a
+                  routerLink="/login"
+                  routerLinkActive="notch-link-active"
+                  class="px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-medium opacity-75 hover:opacity-100 transition-opacity whitespace-nowrap"
+                  style="color: var(--notch-fg);"
+                >
+                  Login
+                </a>
+                <a
+                  routerLink="/register"
+                  class="px-2.5 sm:px-3 py-1 rounded-full text-[11px] font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
+                  style="background-color: var(--notch-fg); color: var(--notch-bg);"
+                >
+                  Register
                 </a>
               }
-
-              <button
-                type="button"
-                (click)="mobileOpen.set(!mobileOpen())"
-                class="w-7 h-7 rounded-full inline-flex items-center justify-center opacity-90 hover:opacity-100 transition-opacity cursor-pointer"
-                style="background-color: var(--notch-chip); color: var(--notch-fg);"
-                aria-label="Toggle menu"
-              >
-                <app-icon [name]="mobileOpen() ? 'x' : 'menu'" [size]="14"></app-icon>
-              </button>
             </div>
           </div>
         </div>
-
-        <!-- Mobile Menu Drawer -->
-        @if (mobileOpen()) {
-          <div class="lg:hidden pointer-events-auto mt-2.5 mx-4 sm:max-w-md sm:mx-auto glass-surface-strong rounded-3xl p-4 space-y-1.5 shadow-2xl">
-            @for (item of navItems; track item.path) {
-              <a
-                [routerLink]="item.path"
-                (click)="mobileOpen.set(false)"
-                routerLinkActive="bg-[#181A1B] text-[#F4F4F1]"
-                [routerLinkActiveOptions]="{ exact: item.exact }"
-                class="block px-4 py-2.5 rounded-2xl text-sm font-medium text-[#252728]"
-              >
-                {{ item.label }}
-              </a>
-            }
-            <div class="pt-3 mt-2 border-t border-[#D9DADB] flex gap-2">
-              @if (auth.isUserAuthenticated()) {
-                <a routerLink="/profile" (click)="mobileOpen.set(false)" class="btn-pill-primary flex-1 !text-xs">Profile</a>
-                <button type="button" (click)="auth.logoutUser(); mobileOpen.set(false)" class="btn-pill-glass flex-1 !text-xs">Sign out</button>
-              } @else {
-                <a routerLink="/login" (click)="mobileOpen.set(false)" class="btn-pill-glass flex-1 !text-xs">Login</a>
-                <a routerLink="/register" (click)="mobileOpen.set(false)" class="btn-pill-primary flex-1 !text-xs">Register</a>
-              }
-            </div>
-          </div>
-        }
       </header>
 
       <!-- Radial Circular Navigation Overlay -->
@@ -274,7 +279,7 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
 
       <!-- Architectural Footer (Full Width) -->
       <footer class="mt-14 sm:mt-20 border-t border-[#D9DADB] bg-[#E8E9E7]/60 backdrop-blur-md">
-        <div class="page-shell pt-10 pb-24 md:py-14">
+        <div class="page-shell pt-10 pb-24 lg:py-14">
           <div class="grid md:grid-cols-12 gap-8 sm:gap-10 items-start">
             <div class="md:col-span-5 space-y-4">
               <div class="flex items-center gap-3">
@@ -326,14 +331,14 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
           </div>
         </div>
       </footer>
-      <!-- Mobile Bottom Scroll-to-Hide 5-Slot Glass Pill Bar (Top 4 Categories + Search) -->
-      @if (topCategories().length > 0 && !mobileOpen() && !radialMenuOpen()) {
+      <!-- Mobile / Tablet Bottom 5-Slot Glass Pill Bar (Home, Applications, Categories, Trending, Search) -->
+      @if (!radialMenuOpen()) {
         <div
-          class="md:hidden fixed bottom-3.5 inset-x-3.5 z-40 transition-all duration-300 ease-out space-y-2"
-          [class]="bottomNavHidden() ? 'translate-y-24 opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'"
+          class="lg:hidden fixed bottom-3.5 inset-x-3.5 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-lg z-40 transition-all duration-300 ease-out space-y-2"
+          [class]="bottomNavHidden() && !mobileSearchOpen() ? 'translate-y-24 opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'"
         >
           @if (mobileSearchOpen()) {
-            <div class="relative">
+            <div #mobileSearchPanel class="relative">
               <app-search-suggestions
                 placement="up"
                 [open]="true"
@@ -351,6 +356,7 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
               >
                 <app-icon name="search" [size]="15" customClass="text-[#454849] shrink-0 ml-1"></app-icon>
                 <input
+                  #mobileSearchInput
                   type="text"
                   [(ngModel)]="mobileSearchTerm"
                   (ngModelChange)="onMobileSearchInput($event)"
@@ -364,7 +370,7 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
                 <button
                   type="button"
                   (click)="mobileSearchOpen.set(false)"
-                  class="w-7 h-7 rounded-full flex items-center justify-center text-[#454849]"
+                  class="w-7 h-7 rounded-full flex items-center justify-center text-[#454849] cursor-pointer"
                   aria-label="Close search"
                 >
                   <app-icon name="x" [size]="14"></app-icon>
@@ -373,34 +379,31 @@ import { SearchSuggestionsComponent } from '../../shared/components/search-sugge
             </div>
           }
 
-          <nav aria-label="Mobile categories bar" class="glass-nav-pill px-1.5 py-1.5 grid grid-cols-5 items-center gap-0.5">
-            @for (cat of topCategories(); track cat.id) {
+          <nav aria-label="Mobile bottom navigation" class="glass-nav-pill px-1.5 py-1.5 grid grid-cols-5 items-center gap-0.5">
+            @for (item of bottomNavItems; track item.path) {
               <a
-                routerLink="/applications"
-                [queryParams]="{ categoryId: cat.id }"
+                [routerLink]="item.path"
+                routerLinkActive="bottom-nav-active"
+                [routerLinkActiveOptions]="{ exact: item.exact }"
                 (click)="mobileSearchOpen.set(false)"
-                class="flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full transition-all min-w-0"
-                [class]="activeCategoryId() === cat.id
-                  ? 'bg-[#181A1B] text-[#F4F4F1] shadow-sm'
-                  : 'text-[#454849] hover:text-[#181A1B]'"
+                class="flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 sm:px-1 rounded-full transition-all min-w-0 text-[#454849] hover:text-[#181A1B]"
               >
-                <app-icon [name]="cat.icon" [size]="17"></app-icon>
-                <span class="text-[10px] font-medium leading-tight truncate w-full text-center">
-                  {{ shortCategoryLabel(cat.name) }}
+                <app-icon [name]="item.icon" [size]="17"></app-icon>
+                <span class="text-[9.5px] sm:text-[11px] font-medium leading-tight tracking-tight truncate w-full text-center">
+                  {{ item.label }}
                 </span>
               </a>
             }
             <button
+              #mobileSearchBtn
               type="button"
-              (click)="mobileSearchOpen.set(!mobileSearchOpen())"
-              class="flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full transition-all min-w-0 cursor-pointer"
-              [class]="mobileSearchOpen()
-                ? 'bg-[#181A1B] text-[#F4F4F1] shadow-sm'
-                : 'text-[#252728] hover:text-[#181A1B]'"
+              (click)="toggleMobileSearch()"
+              [class.bottom-nav-active]="mobileSearchOpen()"
+              class="flex flex-col items-center justify-center gap-0.5 py-1.5 px-0.5 sm:px-1 rounded-full transition-all min-w-0 cursor-pointer text-[#454849] hover:text-[#181A1B]"
               aria-label="Search applications"
             >
               <app-icon name="search" [size]="17"></app-icon>
-              <span class="text-[10px] font-medium leading-tight">Search</span>
+              <span class="text-[9.5px] sm:text-[11px] font-medium leading-tight tracking-tight">Search</span>
             </button>
           </nav>
         </div>
@@ -415,7 +418,10 @@ export class PublicLayoutComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly storeApi = inject(StoreApiService);
 
-  readonly mobileOpen = signal(false);
+  @ViewChild('mobileSearchPanel') private mobileSearchPanelRef?: ElementRef<HTMLElement>;
+  @ViewChild('mobileSearchBtn') private mobileSearchBtnRef?: ElementRef<HTMLElement>;
+  @ViewChild('mobileSearchInput') private mobileSearchInputRef?: ElementRef<HTMLInputElement>;
+
   readonly radialMenuOpen = signal(false);
   readonly categories = signal<CategoryDto[]>([]);
   readonly topCategories = computed(() =>
@@ -465,6 +471,18 @@ export class PublicLayoutComponent implements OnInit {
     { label: 'Support', path: '/support', exact: false },
   ];
 
+  readonly mobileTopNavItems = [
+    { label: 'About', path: '/about', exact: false },
+    { label: 'Support', path: '/support', exact: false },
+  ];
+
+  readonly bottomNavItems = [
+    { label: 'Home', path: '/', icon: 'home', exact: true },
+    { label: 'Applications', path: '/applications', icon: 'layers', exact: false },
+    { label: 'Categories', path: '/categories', icon: 'grid', exact: false },
+    { label: 'Trending', path: '/trending', icon: 'trending', exact: false },
+  ];
+
   readonly radialItems = [
     { label: 'Home', path: '/' },
     { label: 'Applications', path: '/applications' },
@@ -506,7 +524,7 @@ export class PublicLayoutComponent implements OnInit {
   @HostListener('window:scroll')
   onWindowScroll(): void {
     const currentY = window.scrollY || document.documentElement.scrollTop || 0;
-    if (currentY <= 72) {
+    if (this.mobileSearchOpen() || currentY <= 72) {
       this.bottomNavHidden.set(false);
       this.lastScrollY = currentY;
       return;
@@ -520,13 +538,36 @@ export class PublicLayoutComponent implements OnInit {
     this.lastScrollY = currentY;
   }
 
+  @HostListener('document:pointerdown', ['$event'])
+  onDocumentPointerDown(event: PointerEvent): void {
+    if (!this.mobileSearchOpen()) return;
+    const target = event.target as Node | null;
+    if (!target) return;
+    const inPanel = this.mobileSearchPanelRef?.nativeElement.contains(target) ?? false;
+    const inBtn = this.mobileSearchBtnRef?.nativeElement.contains(target) ?? false;
+    if (!inPanel && !inBtn) {
+      this.mobileSearchOpen.set(false);
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.mobileSearchOpen()) {
+      this.mobileSearchOpen.set(false);
+    }
+  }
+
   private syncRouteState(url: string): void {
     this.isApplicationsRoute.set(url.startsWith('/applications'));
   }
 
-  shortCategoryLabel(name: string): string {
-    if (name === 'Development Tools') return 'Dev Tools';
-    return name;
+  toggleMobileSearch(): void {
+    const next = !this.mobileSearchOpen();
+    this.mobileSearchOpen.set(next);
+    if (next) {
+      this.bottomNavHidden.set(false);
+      setTimeout(() => this.mobileSearchInputRef?.nativeElement.focus(), 20);
+    }
   }
 
   onMobileSearchInput(value: string): void {
