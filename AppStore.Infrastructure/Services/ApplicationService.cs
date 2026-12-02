@@ -71,7 +71,8 @@ public class ApplicationService : IApplicationService
                 a.ShortDescription.ToLower().Contains(s) ||
                 a.DeveloperName.ToLower().Contains(s) ||
                 a.Category.Name.ToLower().Contains(s) ||
-                a.SupportedPlatforms.ToLower().Contains(s));
+                a.SupportedPlatforms.ToLower().Contains(s) ||
+                (a.ModTag != null && a.ModTag.ToLower().Contains(s)));
         }
 
         if (string.IsNullOrWhiteSpace(query.Collection) || query.Collection is "featured" or "trending" or "recommended")
@@ -149,6 +150,8 @@ public class ApplicationService : IApplicationService
             PrivacyPolicyUrl = app.PrivacyPolicyUrl,
             PublishMethod = app.PublishMethod,
             ExternalDownloadUrl = app.ExternalDownloadUrl,
+            ModTag = app.ModTag,
+            ModDescription = app.ModDescription,
             Status = app.Status,
             IsFeatured = app.IsFeatured,
             IsTrending = app.IsTrending,
@@ -222,6 +225,8 @@ public class ApplicationService : IApplicationService
             PrivacyPolicyUrl = request.PrivacyPolicyUrl?.Trim(),
             PublishMethod = request.PublishMethod,
             ExternalDownloadUrl = request.ExternalDownloadUrl?.Trim(),
+            ModTag = NormalizeOptional(request.ModTag),
+            ModDescription = NormalizeOptional(request.ModDescription),
             Status = ValidateStatus(request.Status),
             IsFeatured = request.IsFeatured,
             IsTrending = request.IsTrending,
@@ -304,6 +309,8 @@ public class ApplicationService : IApplicationService
         app.PrivacyPolicyUrl = request.PrivacyPolicyUrl?.Trim();
         app.PublishMethod = request.PublishMethod;
         app.ExternalDownloadUrl = request.ExternalDownloadUrl?.Trim();
+        app.ModTag = NormalizeOptional(request.ModTag);
+        app.ModDescription = NormalizeOptional(request.ModDescription);
         app.Status = ValidateStatus(request.Status);
         app.IsFeatured = request.IsFeatured;
         app.IsTrending = request.IsTrending;
@@ -659,6 +666,7 @@ public class ApplicationService : IApplicationService
         SupportedPlatforms = SplitPlatforms(a.SupportedPlatforms),
         DeveloperName = a.DeveloperName,
         PublishMethod = a.PublishMethod,
+        ModTag = a.ModTag,
         Status = a.Status,
         IsFeatured = a.IsFeatured,
         IsTrending = a.IsTrending,
@@ -669,6 +677,9 @@ public class ApplicationService : IApplicationService
         ReviewCount = a.ReviewCount,
         CreatedAt = a.CreatedAt
     };
+
+    private static string? NormalizeOptional(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static string FormatSize(long bytes)
     {

@@ -46,12 +46,17 @@ import { AppIconComponent } from './app-icon.component';
       </h3>
       <div
         [class]="iconOnly
-          ? 'mt-0.5 inline-flex items-center gap-0.5 text-[10px] sm:text-[11px] font-mono text-[#454849]'
-          : 'mt-0.5 inline-flex items-center gap-0.5 text-[10px] font-mono text-[#454849]'"
+          ? 'mt-0.5 inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-mono text-[#454849] max-w-full'
+          : 'mt-0.5 inline-flex items-center gap-1 text-[10px] font-mono text-[#454849] max-w-full'"
       >
-        <span>{{ app.averageRating > 0 ? app.averageRating.toFixed(1) : 'New' }}</span>
+        <span class="shrink-0">{{ app.averageRating > 0 ? app.averageRating.toFixed(1) : 'New' }}</span>
         @if (app.averageRating > 0) {
-          <app-icon name="star" [size]="9" [filled]="true" customClass="text-[#252728]"></app-icon>
+          <app-icon name="star" [size]="9" [filled]="true" customClass="text-[#252728] shrink-0"></app-icon>
+        }
+        @if (app.modTag) {
+          <span class="read-more-green px-1.5 py-0 rounded-full text-[9px] font-semibold truncate max-w-[54px]">
+            {{ app.modTag }}
+          </span>
         }
       </div>
     </a>
@@ -85,6 +90,11 @@ import { AppIconComponent } from './app-icon.component';
           />
         }
         <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 gradual-blur-bottom"></div>
+        @if (app.modTag) {
+          <span class="absolute top-2.5 left-2.5 z-10 inline-flex items-center px-2 py-0.5 rounded-full read-more-green backdrop-blur-md text-[10px] font-mono font-semibold truncate max-w-[145px]">
+            {{ app.modTag }}
+          </span>
+        }
         <span class="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#181A1B]/75 backdrop-blur-md text-[10px] font-mono text-[#F4F4F1] border border-white/15">
           <app-icon name="star" [size]="10" [filled]="true"></app-icon>
           {{ app.averageRating > 0 ? app.averageRating.toFixed(1) : 'New' }}

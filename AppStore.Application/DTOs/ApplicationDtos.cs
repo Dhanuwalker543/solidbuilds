@@ -19,6 +19,7 @@ public class ApplicationSummaryDto
     public IReadOnlyList<string> SupportedPlatforms { get; set; } = Array.Empty<string>();
     public string DeveloperName { get; set; } = string.Empty;
     public string PublishMethod { get; set; } = string.Empty;
+    public string? ModTag { get; set; }
     public string Status { get; set; } = string.Empty;
     public bool IsFeatured { get; set; }
     public bool IsTrending { get; set; }
@@ -70,6 +71,7 @@ public class ApplicationDetailDto : ApplicationSummaryDto
     public string? ApplicationWebsite { get; set; }
     public string? PrivacyPolicyUrl { get; set; }
     public string? ExternalDownloadUrl { get; set; }
+    public string? ModDescription { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public IReadOnlyList<ApplicationScreenshotDto> Screenshots { get; set; } = Array.Empty<ApplicationScreenshotDto>();
     public IReadOnlyList<ApplicationVersionDto> Versions { get; set; } = Array.Empty<ApplicationVersionDto>();
@@ -125,6 +127,12 @@ public class CreateApplicationRequest
 
     [MaxLength(1000)]
     public string? ExternalDownloadUrl { get; set; }
+
+    [MaxLength(80)]
+    public string? ModTag { get; set; }
+
+    [MaxLength(2000)]
+    public string? ModDescription { get; set; }
 
     [MaxLength(30)]
     public string Status { get; set; } = "Draft";

@@ -237,6 +237,57 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                 }
               </div>
 
+              <!-- Mod Tag & Mod Description (Optional) -->
+              <div class="glass-surface rounded-2xl p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span class="text-xs font-semibold text-[#181A1B] block">Mod Tag &amp; Mod Description (Optional)</span>
+                    <span class="text-[11px] text-[#454849]">Mark modified builds with a custom badge and explain unlocked/patched features.</span>
+                  </div>
+                  @if (appForm.value.modTag?.trim()) {
+                    <span class="read-more-green px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold">
+                      {{ appForm.value.modTag?.trim() }}
+                    </span>
+                  }
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-[#252728] mb-2">Mod Tag Option</label>
+                  <div class="flex flex-wrap gap-2 mb-2.5">
+                    @for (preset of modTagPresets; track preset) {
+                      <button
+                        type="button"
+                        (click)="setModTagPreset(preset)"
+                        class="px-3 py-1 rounded-full text-[11px] border transition-all cursor-pointer"
+                        [class]="(appForm.value.modTag || '') === preset
+                          ? 'bg-[#181A1B] text-[#F4F4F1] border-[#181A1B]'
+                          : 'bg-white/70 text-[#454849] border-[#C5C8C7] hover:bg-white'"
+                      >
+                        {{ preset || 'None (Standard)' }}
+                      </button>
+                    }
+                  </div>
+                  <input
+                    formControlName="modTag"
+                    type="text"
+                    maxlength="80"
+                    placeholder="e.g. MOD · Pro Unlocked (leave blank for standard release)"
+                    class="glass-input"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-[#252728] mb-1.5">Mod Description</label>
+                  <textarea
+                    formControlName="modDescription"
+                    rows="3"
+                    maxlength="2000"
+                    placeholder="Optional notes explaining what is modified, unlocked, or patched in this build..."
+                    class="glass-input"
+                  ></textarea>
+                </div>
+              </div>
+
               <!-- Flags & Release Notes -->
               <div class="flex flex-wrap gap-5 text-xs text-[#252728]">
                 <label class="flex items-center gap-2 cursor-pointer">
@@ -280,9 +331,16 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                       }
                     </div>
                     <div class="min-w-0">
-                      <span class="px-2.5 py-0.5 rounded-full text-[10px] uppercase bg-[#E8E9E7] border border-[#C5C8C7] text-[#454849]">
-                        {{ categoryNameFor(appForm.value.categoryId) }}
-                      </span>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] uppercase bg-[#E8E9E7] border border-[#C5C8C7] text-[#454849]">
+                          {{ categoryNameFor(appForm.value.categoryId) }}
+                        </span>
+                        @if (appForm.value.modTag?.trim()) {
+                          <span class="read-more-green px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold">
+                            {{ appForm.value.modTag?.trim() }}
+                          </span>
+                        }
+                      </div>
                       <h4 class="mt-1 text-lg font-semibold text-[#181A1B] truncate">
                         {{ appForm.value.name || 'Untitled Application' }}
                       </h4>
@@ -296,6 +354,13 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                 <p class="text-sm text-[#454849] leading-relaxed">
                   {{ appForm.value.shortDescription || 'Your concise application summary will preview here.' }}
                 </p>
+
+                @if (appForm.value.modDescription?.trim()) {
+                  <div class="p-3 rounded-xl bg-[var(--glass-bg-subtle)] border border-[var(--glass-border)]">
+                    <span class="block text-[10px] font-mono uppercase tracking-wider text-[#1F7A42]">Mod Notes</span>
+                    <p class="text-xs text-[#252728] line-clamp-2 mt-0.5">{{ appForm.value.modDescription?.trim() }}</p>
+                  </div>
+                }
 
                 <div class="flex flex-wrap gap-1.5">
                   @for (plat of selectedPlatforms(); track plat) {
@@ -358,7 +423,12 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                       <div class="flex items-center gap-3">
                         <img [src]="app.logoUrl" [alt]="app.name" class="w-9 h-9 rounded-xl object-cover bg-[#E8E9E7]" />
                         <div>
-                          <p class="font-semibold text-[#181A1B]">{{ app.name }}</p>
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <p class="font-semibold text-[#181A1B]">{{ app.name }}</p>
+                            @if (app.modTag) {
+                              <span class="read-more-green px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold">{{ app.modTag }}</span>
+                            }
+                          </div>
                           <p class="text-[11px] text-[#454849]">{{ app.developerName }}</p>
                         </div>
                       </div>
@@ -500,6 +570,7 @@ export class AdminApplicationsComponent implements OnInit {
   readonly versionFile = signal<File | null>(null);
 
   readonly allPlatforms = ['Windows', 'Android', 'iOS', 'Linux', 'macOS', 'Web'];
+  readonly modTagPresets = ['', 'MOD', 'Pro Unlocked', 'Ad-Free', 'Premium Mod', 'Unlocked'];
 
   search = '';
   statusFilter = '';
@@ -521,6 +592,8 @@ export class AdminApplicationsComponent implements OnInit {
     privacyPolicyUrl: [''],
     publishMethod: ['ExternalUrl'],
     externalDownloadUrl: [''],
+    modTag: ['', [Validators.maxLength(80)]],
+    modDescription: ['', [Validators.maxLength(2000)]],
     status: ['Published'],
     isFeatured: [false],
     isTrending: [false],
@@ -595,6 +668,8 @@ export class AdminApplicationsComponent implements OnInit {
       privacyPolicyUrl: '',
       publishMethod: 'ExternalUrl',
       externalDownloadUrl: 'https://releases.example.com/setup.zip',
+      modTag: '',
+      modDescription: '',
       status: 'Published',
       isFeatured: false,
       isTrending: false,
@@ -629,6 +704,8 @@ export class AdminApplicationsComponent implements OnInit {
           privacyPolicyUrl: d.privacyPolicyUrl ?? '',
           publishMethod: d.publishMethod,
           externalDownloadUrl: d.externalDownloadUrl ?? '',
+          modTag: d.modTag ?? '',
+          modDescription: d.modDescription ?? '',
           status: d.status,
           isFeatured: d.isFeatured,
           isTrending: d.isTrending,
@@ -638,6 +715,10 @@ export class AdminApplicationsComponent implements OnInit {
         this.editorOpen.set(true);
       },
     });
+  }
+
+  setModTagPreset(preset: string): void {
+    this.appForm.patchValue({ modTag: preset });
   }
 
   togglePlatform(platform: string): void {
@@ -709,6 +790,8 @@ export class AdminApplicationsComponent implements OnInit {
     const val = this.appForm.getRawValue();
     const payload = {
       ...val,
+      modTag: val.modTag.trim() || null,
+      modDescription: val.modDescription.trim() || null,
       supportedPlatforms: this.selectedPlatforms(),
       screenshotUrls: this.screenshotUrls(),
     };

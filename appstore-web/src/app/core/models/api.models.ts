@@ -85,6 +85,7 @@ export interface ApplicationSummary {
   supportedPlatforms: string[];
   developerName: string;
   publishMethod: 'FileUpload' | 'ExternalUrl' | string;
+  modTag?: string | null;
   status: 'Draft' | 'Pending' | 'Published' | 'Unpublished' | 'Rejected' | string;
   isFeatured: boolean;
   isTrending: boolean;
@@ -132,6 +133,7 @@ export interface ApplicationDetail extends ApplicationSummary {
   applicationWebsite?: string;
   privacyPolicyUrl?: string;
   externalDownloadUrl?: string;
+  modDescription?: string | null;
   approvedAt?: string;
   screenshots: ApplicationScreenshot[];
   versions: ApplicationVersion[];

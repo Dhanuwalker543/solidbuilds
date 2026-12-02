@@ -180,6 +180,11 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                             <span class="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[10px] font-mono uppercase tracking-[0.16em] text-[#F4F4F1] truncate max-w-[200px] sm:max-w-none">
                               {{ slide.categoryName }} &middot; v{{ slide.currentVersion }}
                             </span>
+                            @if (slide.modTag) {
+                              <span class="read-more-green px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold backdrop-blur-md shrink-0">
+                                {{ slide.modTag }}
+                              </span>
+                            }
                             <span class="font-mono text-[10.5px] text-[#F4F4F1] px-2 py-0.5 rounded-full bg-white/12 border border-white/15 shrink-0">
                               {{ slide.averageRating.toFixed(1) }} &#9733;
                             </span>
@@ -411,7 +416,12 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                   <div class="flex items-center gap-3.5 min-w-0">
                     <img [src]="app.logoUrl" [alt]="app.name" class="w-13 h-13 rounded-2xl bg-[#F4F4F1] p-0.5 object-cover shrink-0 shadow" />
                     <div class="min-w-0">
-                      <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-[#C5C8C7] block">{{ app.categoryName }}</span>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-[#C5C8C7]">{{ app.categoryName }}</span>
+                        @if (app.modTag) {
+                          <span class="read-more-green px-2 py-0 rounded-full text-[10px] font-mono font-semibold">{{ app.modTag }}</span>
+                        }
+                      </div>
                       <h3 class="text-xl font-semibold text-[#F4F4F1] truncate">{{ app.name }}</h3>
                       <p class="text-xs text-[#D9DADB] truncate max-w-md">{{ app.shortDescription }}</p>
                     </div>

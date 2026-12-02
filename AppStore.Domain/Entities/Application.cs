@@ -25,6 +25,8 @@ public class Application : BaseEntity
     /// <summary>FileUpload or ExternalUrl</summary>
     public string PublishMethod { get; set; } = "FileUpload";
     public string? ExternalDownloadUrl { get; set; }
+    public string? ModTag { get; set; }
+    public string? ModDescription { get; set; }
 
     /// <summary>Draft, Pending, Published, Unpublished, Rejected</summary>
     public string Status { get; set; } = "Draft";

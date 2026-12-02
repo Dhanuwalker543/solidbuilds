@@ -17,6 +17,7 @@ public static class DbInitializer
             await db.Database.EnsureCreatedAsync();
 
         await EnsureStoredAssetsTableAsync(db);
+        await EnsureApplicationModColumnsAsync(db);
 
         Directory.CreateDirectory(Path.Combine(storageRoot, "Applications"));
         Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "logos"));
@@ -1324,6 +1325,38 @@ public static class DbInitializer
         catch
         {
             // EnsureCreatedAsync already handles fresh schemas cleanly
+        }
+    }
+
+    private static async Task EnsureApplicationModColumnsAsync(AppStoreDbContext db)
+    {
+        if (!db.Database.IsRelational()) return;
+
+        try
+        {
+            if (db.Database.IsSqlite())
+            {
+                try { await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "Applications" ADD COLUMN "ModTag" TEXT NULL;"""); } catch { }
+                try { await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "Applications" ADD COLUMN "ModDescription" TEXT NULL;"""); } catch { }
+            }
+            else if (db.Database.IsNpgsql())
+            {
+                await db.Database.ExecuteSqlRawAsync("""
+                    ALTER TABLE "Applications" ADD COLUMN IF NOT EXISTS "ModTag" character varying(80) NULL;
+                    ALTER TABLE "Applications" ADD COLUMN IF NOT EXISTS "ModDescription" character varying(2000) NULL;
+                    """);
+            }
+            else
+            {
+                await db.Database.ExecuteSqlRawAsync("""
+                    IF COL_LENGTH('Applications', 'ModTag') IS NULL ALTER TABLE Applications ADD ModTag nvarchar(80) NULL;
+                    IF COL_LENGTH('Applications', 'ModDescription') IS NULL ALTER TABLE Applications ADD ModDescription nvarchar(2000) NULL;
+                    """);
+            }
+        }
+        catch
+        {
+            // EnsureCreatedAsync already includes new columns on fresh schemas
         }
     }
 

@@ -119,6 +119,8 @@ public class AppStoreDbContext : DbContext
             e.Property(x => x.PrivacyPolicyUrl).HasMaxLength(500);
             e.Property(x => x.PublishMethod).HasMaxLength(30).IsRequired();
             e.Property(x => x.ExternalDownloadUrl).HasMaxLength(1000);
+            e.Property(x => x.ModTag).HasMaxLength(80);
+            e.Property(x => x.ModDescription).HasMaxLength(2000);
             e.Property(x => x.Status).HasMaxLength(30).IsRequired();
             e.Property(x => x.AverageRating).HasPrecision(3, 2);
 

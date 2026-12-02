@@ -496,6 +496,8 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
                 supportedPlatforms = new[] { "Windows" },
                 developerName = "SolidBuilds Ops",
                 publishMethod = "FileUpload",
+                modTag = "Pro Unlocked",
+                modDescription = "Unlocked all export codecs and removed analytics trackers.",
                 status = "Published"
             })
         };
@@ -503,6 +505,8 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
         var createRes = await _client.SendAsync(createReq);
         Assert.Equal(HttpStatusCode.Created, createRes.StatusCode);
         var createdApp = (await createRes.Content.ReadFromJsonAsync<ApiResponse<ApplicationDetailDto>>(JsonOpts))!.Data!;
+        Assert.Equal("Pro Unlocked", createdApp.ModTag);
+        Assert.Equal("Unlocked all export codecs and removed analytics trackers.", createdApp.ModDescription);
 
         var zipBytes = "PK\u0005\u0006"u8.ToArray().Concat(new byte[18]).ToArray();
         using var pkgForm = new MultipartFormDataContent();
@@ -538,5 +542,11 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
         Assert.Equal(HttpStatusCode.OK, adminListRes.StatusCode);
         var adminItems = (await adminListRes.Content.ReadFromJsonAsync<ApiResponse<List<ApplicationSummaryDto>>>(JsonOpts))!.Data!;
         Assert.Equal(createdApp.Id, adminItems[0].Id);
+        Assert.Equal("Pro Unlocked", adminItems[0].ModTag);
+
+        var modSearchRes = await _client.GetAsync("/api/applications?search=Pro%20Unlocked");
+        Assert.Equal(HttpStatusCode.OK, modSearchRes.StatusCode);
+        var modSearchItems = (await modSearchRes.Content.ReadFromJsonAsync<ApiResponse<List<ApplicationSummaryDto>>>(JsonOpts))!.Data!;
+        Assert.Contains(modSearchItems, a => a.Id == createdApp.Id && a.ModTag == "Pro Unlocked");
     }
 }

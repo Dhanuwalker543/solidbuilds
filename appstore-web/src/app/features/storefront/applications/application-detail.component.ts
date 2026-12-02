@@ -67,6 +67,11 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                     <span class="px-3 py-0.5 rounded-full text-xs font-medium bg-white/15 text-[#F4F4F1] border border-white/25 backdrop-blur-md">
                       {{ item.categoryName }}
                     </span>
+                    @if (item.modTag) {
+                      <span class="read-more-green px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold backdrop-blur-md">
+                        {{ item.modTag }}
+                      </span>
+                    }
                     <span class="font-mono text-xs text-[#D9DADB]">v{{ item.currentVersion }}</span>
                     <span class="font-mono text-xs text-[#A8AAA7]">&middot; {{ item.applicationSize }}</span>
                   </div>
@@ -140,6 +145,20 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
         <!-- Details Grid: Overview + Specs + Version History -->
         <section class="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div class="lg:col-span-8 min-w-0 space-y-8">
+            @if (item.modTag || item.modDescription) {
+              <div class="glass-surface rounded-3xl p-6 sm:p-7 space-y-3 border border-[#1F7A42]/25">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-[#454849]">Mod Release Notes</span>
+                  <span class="read-more-green px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold">
+                    {{ item.modTag || 'MOD' }}
+                  </span>
+                </div>
+                @if (item.modDescription) {
+                  <p class="text-sm leading-7 text-[#252728] whitespace-pre-line break-words">{{ item.modDescription }}</p>
+                }
+              </div>
+            }
+
             <div class="glass-surface rounded-3xl p-6 sm:p-7 space-y-4">
               <h2 class="text-xl font-semibold text-[#181A1B]">Overview</h2>
               <div>
