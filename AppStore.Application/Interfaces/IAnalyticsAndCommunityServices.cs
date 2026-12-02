@@ -39,4 +39,7 @@ public interface ISettingsService
 {
     Task<PlatformSettingsDto> GetPlatformSettingsAsync(CancellationToken ct = default);
     Task<PlatformSettingsDto> UpdatePlatformSettingsAsync(UpdatePlatformSettingsRequest request, int adminUserId, CancellationToken ct = default);
+    Task<AdminAuthSmtpSettingsDto> GetAdminAuthSmtpSettingsAsync(CancellationToken ct = default);
+    Task<AdminAuthSmtpSettingsDto> UpdateAdminAuthSmtpSettingsAsync(UpdateAdminAuthSmtpSettingsRequest request, int adminUserId, CancellationToken ct = default);
+    Task<bool> IsAdminOtpEnabledAsync(CancellationToken ct = default);
 }

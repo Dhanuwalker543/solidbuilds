@@ -232,3 +232,52 @@ public class PlatformSettingsDto
 }
 
 public class UpdatePlatformSettingsRequest : PlatformSettingsDto { }
+
+public class AdminAuthSmtpSettingsDto
+{
+    public bool AdminOtpEnabled { get; set; }
+    public string SmtpHost { get; set; } = string.Empty;
+    public int SmtpPort { get; set; } = 587;
+    public bool SmtpEnableSsl { get; set; } = true;
+    public string SmtpUsername { get; set; } = string.Empty;
+    public string SmtpFromEmail { get; set; } = string.Empty;
+    public string SmtpFromName { get; set; } = "SolidBuilds";
+    public bool HasSmtpPassword { get; set; }
+}
+
+public class UpdateAdminAuthSmtpSettingsRequest
+{
+    public bool AdminOtpEnabled { get; set; }
+
+    [MaxLength(200)]
+    public string SmtpHost { get; set; } = string.Empty;
+
+    [Range(1, 65535)]
+    public int SmtpPort { get; set; } = 587;
+
+    public bool SmtpEnableSsl { get; set; } = true;
+
+    [MaxLength(200)]
+    public string SmtpUsername { get; set; } = string.Empty;
+
+    [MaxLength(200)]
+    public string? SmtpPassword { get; set; }
+
+    [MaxLength(200)]
+    public string SmtpFromEmail { get; set; } = string.Empty;
+
+    [MaxLength(120)]
+    public string SmtpFromName { get; set; } = "SolidBuilds";
+}
+
+public class TestSmtpRequest
+{
+    [Required, EmailAddress, MaxLength(180)]
+    public string RecipientEmail { get; set; } = string.Empty;
+}
+
+public class TestSmtpResultDto
+{
+    public bool Sent { get; set; }
+    public string Message { get; set; } = string.Empty;
+}

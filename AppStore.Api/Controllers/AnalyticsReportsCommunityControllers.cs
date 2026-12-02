@@ -117,6 +117,7 @@ public class CommunityAndSettingsController : ControllerBase
     private readonly INotificationService _notifications;
     private readonly ISettingsService _settings;
     private readonly IFileStorageService _storage;
+    private readonly IEmailSender _emailSender;
     private readonly IRequestContextService _ctx;
 
     public CommunityAndSettingsController(
@@ -124,12 +125,14 @@ public class CommunityAndSettingsController : ControllerBase
         INotificationService notifications,
         ISettingsService settings,
         IFileStorageService storage,
+        IEmailSender emailSender,
         IRequestContextService ctx)
     {
         _coffee = coffee;
         _notifications = notifications;
         _settings = settings;
         _storage = storage;
+        _emailSender = emailSender;
         _ctx = ctx;
     }
 
@@ -197,6 +200,32 @@ public class CommunityAndSettingsController : ControllerBase
     {
         var adminId = _ctx.GetCurrentUserId() ?? throw new UnauthorizedException();
         return Ok(ApiResponse<PlatformSettingsDto>.Ok(await _settings.UpdatePlatformSettingsAsync(request, adminId, ct), "Platform settings saved."));
+    }
+
+    [HttpGet("settings/admin/auth-smtp")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<ApiResponse<AdminAuthSmtpSettingsDto>>> GetAuthSmtpSettings(CancellationToken ct)
+        => Ok(ApiResponse<AdminAuthSmtpSettingsDto>.Ok(await _settings.GetAdminAuthSmtpSettingsAsync(ct)));
+
+    [HttpPut("settings/admin/auth-smtp")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<ApiResponse<AdminAuthSmtpSettingsDto>>> UpdateAuthSmtpSettings([FromBody] UpdateAdminAuthSmtpSettingsRequest request, CancellationToken ct)
+    {
+        var adminId = _ctx.GetCurrentUserId() ?? throw new UnauthorizedException();
+        var updated = await _settings.UpdateAdminAuthSmtpSettingsAsync(request, adminId, ct);
+        return Ok(ApiResponse<AdminAuthSmtpSettingsDto>.Ok(updated, "Admin OTP and SMTP settings saved."));
+    }
+
+    [HttpPost("settings/admin/test-smtp")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<ApiResponse<TestSmtpResultDto>>> TestSmtp([FromBody] TestSmtpRequest request, CancellationToken ct)
+    {
+        var (sent, diagnostic) = await _emailSender.SendDetailedEmailAsync(
+            request.RecipientEmail.Trim(),
+            "SolidBuilds SMTP Configuration Test",
+            $"This is a verification email from SolidBuilds Administrator Settings at {DateTime.UtcNow:u}.",
+            ct);
+        return Ok(ApiResponse<TestSmtpResultDto>.Ok(new TestSmtpResultDto { Sent = sent, Message = diagnostic }, diagnostic));
     }
 
     [HttpPost("media/upload")]

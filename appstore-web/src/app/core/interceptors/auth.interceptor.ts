@@ -25,9 +25,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     url.startsWith('/api/media') ||
     url.startsWith('/api/coffee/donations') && req.method !== 'POST' ||
     (url === '/api/coffee' && req.method === 'PUT') ||
-    (url === '/api/settings' && req.method === 'PUT') ||
+    (url.startsWith('/api/settings') && (req.method === 'PUT' || url.includes('/admin/'))) ||
     url.includes('/moderate') ||
     (url.includes('/upload') && !url.includes('/profile/avatar') && !url.includes('/support/upload-attachment'));
+
+  if (isAdminRoute && !router.url.startsWith('/admin/login') && !auth.ensureValidAdminSession()) {
+    auth.handleAdminSessionExpired(router.url);
+    return throwError(() => new HttpErrorResponse({ status: 401, statusText: 'Admin session expired' }));
+  }
 
   const token =
     isAdminRoute || isAdminOnlyEndpoint
@@ -85,10 +90,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
       if (err.status === 403 && botData?.botDetected) {
         toast.error('Security Check Blocked', err.error?.message || 'Automated or blocked request rejected.');
-      } else if (err.status === 401) {
-        if (isAdminRoute) {
-          auth.logoutAdmin();
-        }
+      } else if ((err.status === 401 || err.status === 403) && (isAdminRoute || isAdminOnlyEndpoint) && !url.includes('/api/auth/admin-login') && !url.includes('/api/auth/admin-verify-otp')) {
+        auth.handleAdminSessionExpired(router.url);
       } else if (err.status >= 500) {
         toast.error('A server error occurred. Please try again shortly.');
       }

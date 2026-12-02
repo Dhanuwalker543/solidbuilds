@@ -79,6 +79,7 @@ public class AdminOtpChallengeResponse
     public DateTime ExpiresAt { get; set; }
     public bool EmailDeliveredViaSmtp { get; set; }
     public string? OtpPreview { get; set; }
+    public AuthResponse? Auth { get; set; }
 }
 
 public class ForgotPasswordRequest

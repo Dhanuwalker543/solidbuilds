@@ -183,6 +183,43 @@ public class AuthService : IAuthService
             throw new ForbiddenException("Administrator privileges are required to access this portal.");
         }
 
+        var otpSetting = await _uow.Repository<PlatformSetting>().Query()
+            .FirstOrDefaultAsync(s => s.SettingKey == "Auth.AdminOtpEnabled", ct);
+        var otpEnabled = otpSetting is not null && string.Equals(otpSetting.SettingValue, "true", StringComparison.OrdinalIgnoreCase);
+
+        if (!otpEnabled)
+        {
+            _security.ClearAuthFailures(ip, normalized);
+            user.AdminOtpCode = null;
+            user.AdminOtpExpiresAt = null;
+            user.AdminOtpAttempts = 0;
+            user.LastLoginIp = ip;
+            user.LastLoginAt = DateTime.UtcNow;
+            user.LastLoginBrowser = browser;
+            user.LastLoginOs = os;
+            user.LastLoginDevice = device;
+            user.LastLoginLocation = location;
+            userRepo.Update(user);
+
+            await RecordLoginAttemptAsync(user.Id, "Admin", ip, browser, os, device, location, true, null, ct);
+
+            var (token, tokenExpiresAt) = _jwt.GenerateToken(user, roles, request.RememberMe);
+            return new AdminOtpChallengeResponse
+            {
+                OtpRequired = false,
+                Email = user.Email,
+                ExpiresAt = tokenExpiresAt,
+                EmailDeliveredViaSmtp = false,
+                Message = "Administrator authentication successful.",
+                Auth = new AuthResponse
+                {
+                    Token = token,
+                    ExpiresAt = tokenExpiresAt,
+                    User = MapProfile(user, roles)
+                }
+            };
+        }
+
         var otp = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
         var expiresAt = DateTime.UtcNow.AddMinutes(10);
         user.AdminOtpCode = BCrypt.Net.BCrypt.HashPassword(otp);

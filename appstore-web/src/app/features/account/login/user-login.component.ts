@@ -37,7 +37,7 @@ import { ClipRevealDirective, CursorSpotlightDirective } from '../../../shared/d
           </div>
           <div>
             <label class="block text-xs font-medium text-[#252728] mb-1.5">Email Address</label>
-            <input formControlName="email" type="email" placeholder="alex.mercer@solidbuilds.io" class="glass-input" />
+            <input formControlName="email" type="email" placeholder="you@example.com" class="glass-input" />
           </div>
 
           <div>
@@ -59,17 +59,6 @@ import { ClipRevealDirective, CursorSpotlightDirective } from '../../../shared/d
             {{ loading() ? 'Authenticating...' : 'Sign In' }}
           </button>
         </form>
-
-        <!-- Demo Member Autofill -->
-        <div class="p-3.5 rounded-2xl bg-[#E8E9E7]/75 border border-[#C5C8C7]/70 flex items-center justify-between gap-3 text-[11px]">
-          <div class="text-[#454849]">
-            <span class="block font-semibold text-[#252728]">Demo Member Account</span>
-            <span class="font-mono">alex.mercer&#64;solidbuilds.io</span>
-          </div>
-          <button type="button" (click)="fillDemo()" class="btn-pill-glass !py-1.5 !px-3 !text-[11px]">
-            Use Demo
-          </button>
-        </div>
 
         <p class="text-center text-xs text-[#454849]">
           New to SolidBuilds?
@@ -95,10 +84,6 @@ export class UserLoginComponent {
     rememberMe: [true],
     hpWebsite: [''],
   });
-
-  fillDemo(): void {
-    this.form.patchValue({ email: 'alex.mercer@solidbuilds.io', password: 'User@12345', rememberMe: true });
-  }
 
   submit(): void {
     if (this.form.invalid || this.loading()) return;

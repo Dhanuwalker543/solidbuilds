@@ -38,6 +38,7 @@ public interface IFileStorageService
 public interface IEmailSender
 {
     Task<bool> SendEmailAsync(string toEmail, string subject, string plainTextBody, CancellationToken ct = default);
+    Task<(bool Sent, string Diagnostic)> SendDetailedEmailAsync(string toEmail, string subject, string plainTextBody, CancellationToken ct = default);
 }
 
 public interface IAuthService

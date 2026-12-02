@@ -505,41 +505,153 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
         </div>
       </section>
 
-      <!-- VISUAL CATEGORIES GALLERY -->
-      <section appScrollReveal>
-        <div class="flex items-end justify-between gap-4 border-t border-[#181A1B]/20 pt-5 mb-6 sm:mb-8">
+      <!-- CATEGORIES SHOWCASE — SLIDING APP ROWS WITH CURSOR GLOW & VIEW ALL -->
+      <section appScrollReveal class="space-y-8 sm:space-y-10">
+        <div class="flex items-end justify-between gap-4 border-t border-[#181A1B]/20 pt-5">
           <div>
             <span class="text-[10px] font-mono uppercase tracking-[0.22em] text-[#454849]">Browse by Discipline</span>
             <h2 class="text-2xl sm:text-4xl font-semibold tracking-tight text-[#181A1B] mt-1">Categories</h2>
           </div>
-          <a routerLink="/categories" class="btn-pill-glass !text-xs">
+          <a routerLink="/categories" class="btn-pill-glass !text-xs shrink-0">
             <span>All Categories</span>
             <app-icon name="arrow-right" [size]="13"></app-icon>
           </a>
         </div>
 
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-          @for (cat of categories(); track cat.id) {
-            <a
-              [routerLink]="['/applications']"
-              [queryParams]="{ categoryId: cat.id }"
-              class="relative rounded-2xl overflow-hidden h-32 sm:h-40 border border-[#C5C8C7]/70 flex flex-col justify-between p-4 group bg-[#181A1B]"
-            >
-              @if (cat.imageUrl) {
-                <img [src]="cat.imageUrl" [alt]="cat.name" class="absolute inset-0 w-full h-full object-cover opacity-55 group-hover:scale-105 group-hover:opacity-70 transition-all duration-500" loading="lazy" />
-              }
-              <div class="absolute inset-0 bg-gradient-to-t from-[#121415]/95 via-[#121415]/50 to-[#121415]/25"></div>
-              <div class="relative z-10 flex items-center justify-between text-[#F4F4F1]">
-                <span class="w-8 h-8 rounded-full bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center">
-                  <app-icon [name]="cat.icon" [size]="15"></app-icon>
-                </span>
-                <span class="text-[10px] font-mono text-[#D9DADB]">{{ cat.applicationCount }} apps</span>
+        <div class="space-y-8">
+          @for (shelf of categoryShelves(); track shelf.category.id) {
+            <div class="space-y-3.5 min-w-0">
+              <!-- Shelf Header + Slide Controls -->
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-8 h-8 rounded-xl bg-[#E8E9E7] border border-[#C5C8C7] flex items-center justify-center text-[#181A1B] shrink-0">
+                    <app-icon [name]="shelf.category.icon" [size]="15"></app-icon>
+                  </span>
+                  <div class="min-w-0">
+                    <h3 class="text-base sm:text-xl font-semibold tracking-tight text-[#181A1B] truncate">
+                      {{ shelf.category.name }}
+                    </h3>
+                  </div>
+                  <span class="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#E8E9E7]/80 text-[#454849] border border-[#C5C8C7]/60 shrink-0">
+                    {{ shelf.apps.length }} apps
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    (click)="slideCategoryTrack(catTrack, -1)"
+                    [attr.aria-label]="'Slide ' + shelf.category.name + ' left'"
+                    class="hidden sm:inline-flex w-7 h-7 rounded-full glass-surface items-center justify-center text-[#181A1B] hover:scale-105 transition-transform cursor-pointer"
+                  >
+                    <app-icon name="chevron-left" [size]="14"></app-icon>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="slideCategoryTrack(catTrack, 1)"
+                    [attr.aria-label]="'Slide ' + shelf.category.name + ' right'"
+                    class="hidden sm:inline-flex w-7 h-7 rounded-full glass-surface items-center justify-center text-[#181A1B] hover:scale-105 transition-transform cursor-pointer"
+                  >
+                    <app-icon name="chevron-right" [size]="14"></app-icon>
+                  </button>
+                  <a
+                    routerLink="/applications"
+                    [queryParams]="{ categoryId: shelf.category.id }"
+                    class="text-[11px] font-mono text-[#454849] hover:text-[#181A1B] hover:underline ml-1"
+                  >
+                    View all &rarr;
+                  </a>
+                </div>
               </div>
-              <div class="relative z-10">
-                <h3 class="font-semibold text-sm text-[#F4F4F1] truncate">{{ cat.name }}</h3>
+
+              <!-- Sliding App Cards Track with Fluent Cursor Glow + Trailing View All -->
+              <div
+                #catTrack
+                appSpotlightGroup
+                class="flex overflow-x-auto scroll-smooth snap-x snap-mandatory gap-3.5 sm:gap-4 pb-2 pt-1 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0"
+              >
+                @for (app of shelf.apps; track app.id; let idx = $index) {
+                  <article
+                    [routerLink]="['/applications', app.id]"
+                    (pointerdown)="selectedTransitionAppId.set(app.id)"
+                    (click)="selectedTransitionAppId.set(app.id)"
+                    [style.view-transition-name]="selectedTransitionAppId() === app.id ? 'sb-selected-app' : null"
+                    [style.--slide-idx]="idx"
+                    appCursorSpotlight
+                    spotlightTone="dark"
+                    class="category-slide-card relative w-[240px] sm:w-[276px] h-[168px] sm:h-[184px] shrink-0 snap-start rounded-2xl sm:rounded-3xl overflow-hidden border border-white/15 bg-[#141619] cursor-pointer group shadow-lg flex flex-col justify-between"
+                  >
+                    @if (app.bannerUrl) {
+                      <img
+                        [src]="app.bannerUrl"
+                        [alt]="app.name"
+                        class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                        loading="lazy"
+                      />
+                    } @else {
+                      <img
+                        [src]="app.logoUrl"
+                        [alt]="app.name"
+                        class="absolute inset-0 w-full h-full object-cover logo-smudge-bg"
+                        loading="lazy"
+                        aria-hidden="true"
+                      />
+                    }
+                    <div class="pointer-events-none absolute inset-x-0 bottom-0 h-[76%] gradual-blur-bottom"></div>
+
+                    <div class="relative z-10 p-3 flex justify-end">
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#181A1B]/70 backdrop-blur-md text-[10px] font-mono text-[#F4F4F1] border border-white/15">
+                        <app-icon name="star" [size]="9" [filled]="true"></app-icon>
+                        {{ app.averageRating > 0 ? app.averageRating.toFixed(1) : 'New' }}
+                      </span>
+                    </div>
+
+                    <div class="relative z-10 p-3.5 sm:p-4 flex items-end justify-between gap-2.5 min-w-0">
+                      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        <img [src]="app.logoUrl" [alt]="app.name" class="w-10 h-10 rounded-xl bg-[#F4F4F1] p-0.5 object-cover shrink-0 shadow" />
+                        <div class="min-w-0 flex-1">
+                          <h4 class="text-sm font-semibold text-white truncate">{{ app.name }}</h4>
+                          <p class="text-[11px] text-[#D9DADB] truncate">{{ app.shortDescription }}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        (click)="$event.stopPropagation(); handleDownload(app)"
+                        class="py-1.5 px-3 rounded-full btn-solid-light text-[11px] font-semibold cursor-pointer shrink-0"
+                      >
+                        Get
+                      </button>
+                    </div>
+                  </article>
+                }
+
+                <!-- Trailing Per-Category View All Card -->
+                <a
+                  routerLink="/applications"
+                  [queryParams]="{ categoryId: shelf.category.id }"
+                  appCursorSpotlight
+                  [style.--slide-idx]="shelf.apps.length"
+                  class="category-slide-card glass-surface relative w-[148px] sm:w-[172px] h-[168px] sm:h-[184px] shrink-0 snap-start rounded-2xl sm:rounded-3xl p-4 flex flex-col items-center justify-center gap-2.5 text-center cursor-pointer group border border-[#C5C8C7]/75"
+                >
+                  <span class="w-10 h-10 rounded-full bg-[#181A1B] text-[#F4F4F1] flex items-center justify-center group-hover:translate-x-0.5 transition-transform">
+                    <app-icon name="arrow-right" [size]="16"></app-icon>
+                  </span>
+                  <div class="min-w-0 w-full">
+                    <span class="block text-xs font-semibold text-[#181A1B]">View All</span>
+                    <span class="block text-[10.5px] font-mono text-[#454849] truncate mt-0.5">{{ shelf.category.name }}</span>
+                  </div>
+                </a>
               </div>
-            </a>
+            </div>
           }
+        </div>
+
+        <!-- Final View All CTA after all Categories -->
+        <div class="pt-2 flex justify-center sm:justify-end">
+          <a routerLink="/applications" appMagnetic class="btn-pill-primary !py-2.5 !px-6 !text-xs">
+            <span>View All Applications</span>
+            <app-icon name="arrow-right" [size]="14"></app-icon>
+          </a>
         </div>
       </section>
 
@@ -616,7 +728,19 @@ export class HomeComponent implements OnInit, OnDestroy {
   readonly recentApps = signal<ApplicationSummary[]>([]);
   readonly recommendedApps = signal<ApplicationSummary[]>([]);
   readonly topRatedApps = signal<ApplicationSummary[]>([]);
+  readonly catalogApps = signal<ApplicationSummary[]>([]);
   readonly categories = signal<CategoryDto[]>([]);
+  readonly categoryShelves = computed<{ category: CategoryDto; apps: ApplicationSummary[] }[]>(() => {
+    const grouped = new Map<number, ApplicationSummary[]>();
+    for (const app of this.catalogApps()) {
+      const bucket = grouped.get(app.categoryId) ?? [];
+      bucket.push(app);
+      grouped.set(app.categoryId, bucket);
+    }
+    return this.categories()
+      .map((cat) => ({ category: cat, apps: grouped.get(cat.id) ?? [] }))
+      .filter((shelf) => shelf.apps.length > 0);
+  });
   readonly dockApps = computed<ApplicationSummary[]>(() => {
     const map = new Map<number, ApplicationSummary>();
     for (const list of [this.featuredApps(), this.trendingApps(), this.mostDownloadedApps(), this.recentApps()]) {
@@ -707,6 +831,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       recent: this.storeApi.getApplications({ collection: 'recent', pageSize: 4 }),
       recommended: this.storeApi.getApplications({ collection: 'recommended', pageSize: 4 }),
       topRated: this.storeApi.getApplications({ collection: 'top-rated', pageSize: 4 }),
+      catalog: this.storeApi.getApplications({ page: 1, pageSize: 60, sortBy: 'downloads', sortOrder: 'desc' }),
       categories: this.storeApi.getPublicCategories(),
     }).subscribe({
       next: (res) => {
@@ -716,6 +841,7 @@ export class HomeComponent implements OnInit, OnDestroy {
         this.recentApps.set(res.recent.data ?? []);
         this.recommendedApps.set(res.recommended.data ?? []);
         this.topRatedApps.set(res.topRated.data ?? []);
+        this.catalogApps.set(res.catalog.data ?? []);
         this.categories.set(res.categories.data ?? []);
         this.popularSuggestions = (res.mostDownloaded.data ?? res.featured.data ?? []).slice(0, 5);
         this.heroSuggestions.set(this.popularSuggestions);
@@ -776,6 +902,11 @@ export class HomeComponent implements OnInit, OnDestroy {
       if (dx < 0) this.nextSlide();
       else this.prevSlide();
     }
+  }
+
+  slideCategoryTrack(container: HTMLElement, direction: -1 | 1): void {
+    const distance = Math.max(240, Math.round(container.clientWidth * 0.72));
+    container.scrollBy({ left: direction * distance, behavior: 'smooth' });
   }
 
   @HostListener('document:click', ['$event'])
@@ -840,6 +971,7 @@ export class HomeComponent implements OnInit, OnDestroy {
           this.recentApps.update(bump);
           this.recommendedApps.update(bump);
           this.topRatedApps.update(bump);
+          this.catalogApps.update(bump);
         }
       },
       error: () => this.toast.error('Download failed', 'Could not initiate package download.'),

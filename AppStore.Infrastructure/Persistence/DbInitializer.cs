@@ -45,9 +45,9 @@ public static class DbInitializer
 
         var admin = new User
         {
-            FullName = "Dhanu Subramani (Administrator)",
-            Email = "dhanusubramanir@gmail.com",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin@12345"),
+            FullName = "SolidBuilds Administrator",
+            Email = "ops.admin@solidbuilds.io",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("SbAdmin#2026!94"),
             DateOfBirth = new DateTime(1990, 4, 18),
             Age = CalculateAge(new DateTime(1990, 4, 18)),
             PhoneNumber = "+91 98201 44010",
@@ -65,6 +65,31 @@ public static class DbInitializer
             LastLoginOs = "Windows",
             LastLoginDevice = "Desktop",
             CreatedAt = now.AddMonths(-8),
+            IsSampleData = false
+        };
+
+        var memberUser = new User
+        {
+            FullName = "SolidBuilds Member",
+            Email = "member.one@solidbuilds.io",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("SbMember#2026!48"),
+            DateOfBirth = new DateTime(1996, 8, 22),
+            Age = CalculateAge(new DateTime(1996, 8, 22)),
+            PhoneNumber = "+91 98201 55210",
+            Country = "India",
+            State = "Maharashtra",
+            City = "Pune",
+            ProfilePictureUrl = userAvatar,
+            IsEmailVerified = true,
+            IsActive = true,
+            RegistrationIp = "103.21.58.18",
+            LastLoginIp = "103.21.58.18",
+            LastLoginAt = now.AddHours(-4),
+            LastLoginLocation = "Pune, India",
+            LastLoginBrowser = "Google Chrome",
+            LastLoginOs = "Windows",
+            LastLoginDevice = "Desktop",
+            CreatedAt = now.AddMonths(-7),
             IsSampleData = false
         };
 
@@ -130,7 +155,7 @@ public static class DbInitializer
             ("Hannah Brooks", "hannah.brooks@example.com", new DateTime(1999, 5, 16), "+1 646 555 0149", "United States", "New York", "New York", true, -3)
         };
 
-        var users = new List<User> { admin, supportUser, demoUser };
+        var users = new List<User> { admin, memberUser, supportUser, demoUser };
         var idx = 0;
         foreach (var (fullName, email, dob, phone, country, state, city, active, daysAgo) in sampleUserProfiles)
         {
@@ -168,10 +193,10 @@ public static class DbInitializer
         var userRoles = new List<UserRole>
         {
             new() { UserId = admin.Id, RoleId = adminRole.Id, AssignedAt = admin.CreatedAt },
-            new() { UserId = supportUser.Id, RoleId = adminRole.Id, AssignedAt = supportUser.CreatedAt },
+            new() { UserId = memberUser.Id, RoleId = userRole.Id, AssignedAt = memberUser.CreatedAt },
             new() { UserId = supportUser.Id, RoleId = supportRole.Id, AssignedAt = supportUser.CreatedAt },
         };
-        foreach (var u in users.Skip(2))
+        foreach (var u in users.Skip(3))
         {
             userRoles.Add(new UserRole { UserId = u.Id, RoleId = userRole.Id, AssignedAt = u.CreatedAt });
         }
@@ -735,7 +760,8 @@ public static class DbInitializer
             new() { SettingKey = "Platform.SupportEmail", SettingValue = "dhanusubramanir@gmail.com", Category = "General", Description = "Public contact email" },
             new() { SettingKey = "Platform.PrivacyDisclosure", SettingValue = "We collect minimal IP-derived region, browser, and device diagnostics strictly to verify downloads, protect account integrity, and aggregate anonymized store telemetry. No third-party ad trackers are ever embedded.", Category = "Privacy", Description = "User privacy disclosure" },
             new() { SettingKey = "Platform.RequireReviewApproval", SettingValue = "false", Category = "Moderation", Description = "Hold new user reviews for admin approval before listing" },
-            new() { SettingKey = "Platform.AllowPublicRegistration", SettingValue = "true", Category = "Auth", Description = "Allow new user registrations on /register" }
+            new() { SettingKey = "Platform.AllowPublicRegistration", SettingValue = "true", Category = "Auth", Description = "Allow new user registrations on /register" },
+            new() { SettingKey = "Auth.AdminOtpEnabled", SettingValue = "false", Category = "Auth", Description = "Require 6-digit email OTP verification during administrator sign-in" }
         };
         await db.PlatformSettings.AddRangeAsync(settings);
 
@@ -840,18 +866,108 @@ public static class DbInitializer
     {
         var changed = false;
 
-        var targetAdminEmail = "dhanusubramanir@gmail.com";
-        var hasTargetAdmin = await db.Users.AnyAsync(u => u.Email.ToLower() == targetAdminEmail);
-        if (!hasTargetAdmin)
+        var adminRole = await db.Roles.FirstOrDefaultAsync(r => r.Name == "Admin");
+        var userRole = await db.Roles.FirstOrDefaultAsync(r => r.Name == "User");
+
+        const string targetAdminEmail = "ops.admin@solidbuilds.io";
+        var singleAdmin = await db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == targetAdminEmail);
+        if (singleAdmin is null)
         {
-            var oldAdmin = await db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == "admin@appstore.io");
-            if (oldAdmin is not null)
+            var legacyAdmin = await db.Users.FirstOrDefaultAsync(u =>
+                u.Email.ToLower() == "dhanusubramanir@gmail.com" || u.Email.ToLower() == "admin@appstore.io");
+            if (legacyAdmin is not null)
             {
-                oldAdmin.Email = targetAdminEmail;
-                oldAdmin.FullName = "Dhanu Subramani (Administrator)";
-                oldAdmin.IsEmailVerified = true;
+                legacyAdmin.Email = targetAdminEmail;
+                legacyAdmin.FullName = "SolidBuilds Administrator";
+                legacyAdmin.PasswordHash = BCrypt.Net.BCrypt.HashPassword("SbAdmin#2026!94");
+                legacyAdmin.IsEmailVerified = true;
+                legacyAdmin.IsActive = true;
+                singleAdmin = legacyAdmin;
                 changed = true;
             }
+            else
+            {
+                var now = DateTime.UtcNow;
+                singleAdmin = new User
+                {
+                    FullName = "SolidBuilds Administrator",
+                    Email = targetAdminEmail,
+                    PasswordHash = BCrypt.Net.BCrypt.HashPassword("SbAdmin#2026!94"),
+                    DateOfBirth = new DateTime(1990, 4, 18),
+                    Age = CalculateAge(new DateTime(1990, 4, 18)),
+                    PhoneNumber = "+91 98201 44010",
+                    Country = "India",
+                    State = "Maharashtra",
+                    City = "Mumbai",
+                    IsEmailVerified = true,
+                    IsActive = true,
+                    CreatedAt = now,
+                    IsSampleData = false
+                };
+                await db.Users.AddAsync(singleAdmin);
+                await db.SaveChangesAsync();
+                changed = true;
+            }
+        }
+
+        if (adminRole is not null)
+        {
+            var extraAdminRoles = await db.UserRoles
+                .Where(ur => ur.RoleId == adminRole.Id && ur.UserId != singleAdmin.Id)
+                .ToListAsync();
+            if (extraAdminRoles.Count > 0)
+            {
+                db.UserRoles.RemoveRange(extraAdminRoles);
+                changed = true;
+            }
+
+            var hasAdminRole = await db.UserRoles.AnyAsync(ur => ur.RoleId == adminRole.Id && ur.UserId == singleAdmin.Id);
+            if (!hasAdminRole)
+            {
+                await db.UserRoles.AddAsync(new UserRole { UserId = singleAdmin.Id, RoleId = adminRole.Id, AssignedAt = DateTime.UtcNow });
+                changed = true;
+            }
+        }
+
+        const string targetMemberEmail = "member.one@solidbuilds.io";
+        var dedicatedMember = await db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == targetMemberEmail);
+        if (dedicatedMember is null)
+        {
+            dedicatedMember = new User
+            {
+                FullName = "SolidBuilds Member",
+                Email = targetMemberEmail,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("SbMember#2026!48"),
+                DateOfBirth = new DateTime(1996, 8, 22),
+                Age = CalculateAge(new DateTime(1996, 8, 22)),
+                PhoneNumber = "+91 98201 55210",
+                Country = "India",
+                State = "Maharashtra",
+                City = "Pune",
+                IsEmailVerified = true,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+                IsSampleData = false
+            };
+            await db.Users.AddAsync(dedicatedMember);
+            await db.SaveChangesAsync();
+            if (userRole is not null)
+            {
+                await db.UserRoles.AddAsync(new UserRole { UserId = dedicatedMember.Id, RoleId = userRole.Id, AssignedAt = DateTime.UtcNow });
+            }
+            changed = true;
+        }
+
+        if (!await db.PlatformSettings.AnyAsync(s => s.SettingKey == "Auth.AdminOtpEnabled"))
+        {
+            await db.PlatformSettings.AddAsync(new PlatformSetting
+            {
+                SettingKey = "Auth.AdminOtpEnabled",
+                SettingValue = "false",
+                Category = "Auth",
+                Description = "Require 6-digit email OTP verification during administrator sign-in"
+            });
+            changed = true;
         }
 
         var hasNewDemoUser = await db.Users.AnyAsync(u => u.Email.ToLower() == "alex.mercer@solidbuilds.io");
@@ -868,7 +984,7 @@ public static class DbInitializer
         var settingUpdates = new Dictionary<string, (string OldVal, string NewVal)>
         {
             ["Platform.Name"] = ("Atelier AppStore", "SolidBuilds"),
-            ["Platform.SupportEmail"] = ("concierge@atelier-appstore.io", targetAdminEmail),
+            ["Platform.SupportEmail"] = ("concierge@atelier-appstore.io", "dhanusubramanir@gmail.com"),
             ["Coffee.PayeeName"] = ("Atelier AppStore Studio", "SolidBuilds Studio"),
             ["Coffee.UpiId"] = ("atelier.appstore@okicici", "solidbuilds@okicici"),
         };

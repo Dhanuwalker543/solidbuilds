@@ -48,6 +48,7 @@ export interface AdminOtpChallengeResponse {
   expiresAt: string;
   emailDeliveredViaSmtp: boolean;
   otpPreview?: string;
+  auth?: AuthResponse;
 }
 
 export interface TokenDispatchResponse {
@@ -412,6 +413,33 @@ export interface PlatformSettings {
   privacyDisclosure: string;
   requireReviewApproval: boolean;
   allowPublicRegistration: boolean;
+}
+
+export interface AdminAuthSmtpSettings {
+  adminOtpEnabled: boolean;
+  smtpHost: string;
+  smtpPort: number;
+  smtpEnableSsl: boolean;
+  smtpUsername: string;
+  smtpFromEmail: string;
+  smtpFromName: string;
+  hasSmtpPassword: boolean;
+}
+
+export interface UpdateAdminAuthSmtpSettings {
+  adminOtpEnabled: boolean;
+  smtpHost: string;
+  smtpPort: number;
+  smtpEnableSsl: boolean;
+  smtpUsername: string;
+  smtpPassword?: string;
+  smtpFromEmail: string;
+  smtpFromName: string;
+}
+
+export interface TestSmtpResult {
+  sent: boolean;
+  message: string;
 }
 
 export interface SecurityEventItem {

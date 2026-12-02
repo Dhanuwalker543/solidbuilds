@@ -38,6 +38,13 @@ import { AppIconComponent } from '../../../shared/components/app-icon.component'
           </div>
         }
 
+        @if (sessionExpiredNotice()) {
+          <div class="p-3.5 rounded-2xl bg-white/10 border border-white/20 text-xs text-[#F4F4F1] flex items-center gap-2.5">
+            <app-icon name="alert" [size]="15"></app-icon>
+            <span>Your administrator session expired. Sign in again to continue.</span>
+          </div>
+        }
+
         @if (step() === 'credentials') {
           <form [formGroup]="form" (ngSubmit)="submitCredentials()" class="space-y-4">
             <div>
@@ -45,7 +52,8 @@ import { AppIconComponent } from '../../../shared/components/app-icon.component'
               <input
                 formControlName="email"
                 type="email"
-                placeholder="dhanusubramanir@gmail.com"
+                autocomplete="username"
+                placeholder="admin@example.com"
                 class="w-full rounded-xl bg-white/10 border border-white/20 px-4 py-2.5 text-sm text-[#F4F4F1] placeholder:text-[#A8AAA7] focus:outline-none focus:border-white/60"
               />
             </div>
@@ -58,6 +66,7 @@ import { AppIconComponent } from '../../../shared/components/app-icon.component'
               <input
                 formControlName="password"
                 type="password"
+                autocomplete="current-password"
                 placeholder="Enter administrator password"
                 class="w-full rounded-xl bg-white/10 border border-white/20 px-4 py-2.5 text-sm text-[#F4F4F1] placeholder:text-[#A8AAA7] focus:outline-none focus:border-white/60"
               />
@@ -65,31 +74,17 @@ import { AppIconComponent } from '../../../shared/components/app-icon.component'
 
             <label class="flex items-center gap-2.5 text-xs text-[#C5C8C7] cursor-pointer select-none">
               <input formControlName="rememberMe" type="checkbox" class="accent-[#F4F4F1]" />
-              <span>Remember authenticated session (14 days)</span>
+              <span>Keep administrator session active (14 days)</span>
             </label>
 
             <button
               type="submit"
               [disabled]="form.invalid || loading()"
-              class="w-full py-3 rounded-full bg-[#F4F4F1] text-[#181A1B] text-sm font-semibold hover:bg-white transition-all cursor-pointer disabled:opacity-50"
+              class="w-full py-3 rounded-full btn-solid-light text-sm font-semibold transition-all cursor-pointer disabled:opacity-50"
             >
-              {{ loading() ? 'Sending OTP...' : 'Send OTP to Continue' }}
+              {{ loading() ? 'Authenticating...' : 'Sign In' }}
             </button>
           </form>
-
-          <div class="p-3.5 rounded-2xl bg-white/5 border border-white/15 flex items-center justify-between gap-3 text-[11px]">
-            <div class="min-w-0">
-              <span class="block font-medium text-[#F4F4F1]">Administrator Login ID</span>
-              <span class="font-mono text-[#A8AAA7] break-all">dhanusubramanir&#64;gmail.com</span>
-            </div>
-            <button
-              type="button"
-              (click)="fillDemoAdmin()"
-              class="px-3 py-1.5 rounded-full border border-white/25 text-[#F4F4F1] hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-            >
-              Autofill
-            </button>
-          </div>
         } @else {
           <form [formGroup]="otpForm" (ngSubmit)="submitOtp()" class="space-y-4">
             <div class="p-3.5 rounded-2xl bg-white/5 border border-white/15 text-xs space-y-1">
@@ -157,11 +152,12 @@ export class AdminLoginComponent {
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly step = signal<'credentials' | 'otp'>('credentials');
-  readonly challengeEmail = signal('dhanusubramanir@gmail.com');
+  readonly challengeEmail = signal('');
   readonly otpPreview = signal<string | null>(null);
+  readonly sessionExpiredNotice = signal(this.route.snapshot.queryParamMap.get('reason') === 'session-expired');
 
   readonly form = this.fb.nonNullable.group({
-    email: ['dhanusubramanir@gmail.com', [Validators.required, Validators.email]],
+    email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required]],
     rememberMe: [true],
   });
@@ -169,10 +165,6 @@ export class AdminLoginComponent {
   readonly otpForm = this.fb.nonNullable.group({
     otpCode: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]],
   });
-
-  fillDemoAdmin(): void {
-    this.form.patchValue({ email: 'dhanusubramanir@gmail.com', password: 'Admin@12345', rememberMe: true });
-  }
 
   submitCredentials(): void {
     if (this.form.invalid || this.loading()) return;
@@ -183,6 +175,12 @@ export class AdminLoginComponent {
     this.auth.adminLogin(email, password, rememberMe).subscribe({
       next: (res) => {
         this.loading.set(false);
+        if (!res.data.otpRequired && res.data.auth) {
+          this.toast.success('Signed in', 'Welcome to SolidBuilds Administration.');
+          const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') || '/admin/dashboard';
+          this.router.navigateByUrl(returnUrl);
+          return;
+        }
         this.challengeEmail.set(res.data.email);
         this.otpPreview.set(res.data.otpPreview ?? null);
         this.otpForm.reset({ otpCode: '' });

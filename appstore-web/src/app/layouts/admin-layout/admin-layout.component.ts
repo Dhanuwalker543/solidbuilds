@@ -188,6 +188,7 @@ export class AdminLayoutComponent implements OnInit {
   ];
 
   ngOnInit(): void {
+    this.auth.verifyAdminSessionWithServer();
     this.adminApi.getNotifications().subscribe({
       next: (res) => {
         if (res.success && res.data) this.notifications.set(res.data);

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
+  AdminAuthSmtpSettings,
   AdminUserDetail,
   AdminUserListItem,
   ApiResponse,
@@ -25,7 +26,9 @@ import {
   SupportTicketDetail,
   SupportTicketDto,
   SupportTicketReplyDto,
+  TestSmtpResult,
   TimeSeriesPoint,
+  UpdateAdminAuthSmtpSettings,
 } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -243,6 +246,18 @@ export class AdminApiService {
 
   updatePlatformSettings(payload: PlatformSettings): Observable<ApiResponse<PlatformSettings>> {
     return this.http.put<ApiResponse<PlatformSettings>>('/api/settings', payload);
+  }
+
+  getAuthSmtpSettings(): Observable<ApiResponse<AdminAuthSmtpSettings>> {
+    return this.http.get<ApiResponse<AdminAuthSmtpSettings>>('/api/settings/admin/auth-smtp');
+  }
+
+  updateAuthSmtpSettings(payload: UpdateAdminAuthSmtpSettings): Observable<ApiResponse<AdminAuthSmtpSettings>> {
+    return this.http.put<ApiResponse<AdminAuthSmtpSettings>>('/api/settings/admin/auth-smtp', payload);
+  }
+
+  testSmtpSettings(recipientEmail: string): Observable<ApiResponse<TestSmtpResult>> {
+    return this.http.post<ApiResponse<TestSmtpResult>>('/api/settings/admin/test-smtp', { recipientEmail });
   }
 
   // Bot & Security Detection

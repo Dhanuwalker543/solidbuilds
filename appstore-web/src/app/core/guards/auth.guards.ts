@@ -12,7 +12,7 @@ export const userAuthGuard: CanActivateFn = (_route, state) => {
 export const adminAuthGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  if (auth.isAdminAuthenticated()) return true;
+  if (auth.ensureValidAdminSession()) return true;
   return router.createUrlTree(['/admin/login'], { queryParams: { returnUrl: state.url } });
 };
 
@@ -26,6 +26,6 @@ export const userGuestGuard: CanActivateFn = () => {
 export const adminGuestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  if (!auth.isAdminAuthenticated()) return true;
+  if (!auth.ensureValidAdminSession()) return true;
   return router.createUrlTree(['/admin/dashboard']);
 };

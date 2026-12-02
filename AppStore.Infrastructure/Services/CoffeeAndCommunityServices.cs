@@ -233,16 +233,18 @@ public class NotificationService : INotificationService
 public class SettingsService : ISettingsService
 {
     private readonly IUnitOfWork _uow;
+    private readonly Microsoft.Extensions.Configuration.IConfiguration _config;
 
-    public SettingsService(IUnitOfWork uow)
+    public SettingsService(IUnitOfWork uow, Microsoft.Extensions.Configuration.IConfiguration config)
     {
         _uow = uow;
+        _config = config;
     }
 
     public async Task<PlatformSettingsDto> GetPlatformSettingsAsync(CancellationToken ct = default)
     {
         var map = await _uow.Repository<PlatformSetting>().Query()
-            .Where(s => s.Category != "Coffee")
+            .Where(s => s.Category != "Coffee" && s.Category != "Smtp")
             .ToDictionaryAsync(s => s.SettingKey, s => s.SettingValue, ct);
 
         return new PlatformSettingsDto
@@ -267,6 +269,55 @@ public class SettingsService : ISettingsService
         await _uow.SaveChangesAsync(ct);
 
         return await GetPlatformSettingsAsync(ct);
+    }
+
+    public async Task<bool> IsAdminOtpEnabledAsync(CancellationToken ct = default)
+    {
+        var setting = await _uow.Repository<PlatformSetting>().Query()
+            .FirstOrDefaultAsync(s => s.SettingKey == "Auth.AdminOtpEnabled", ct);
+        return setting is not null && string.Equals(setting.SettingValue, "true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public async Task<AdminAuthSmtpSettingsDto> GetAdminAuthSmtpSettingsAsync(CancellationToken ct = default)
+    {
+        var map = await _uow.Repository<PlatformSetting>().Query()
+            .Where(s => s.SettingKey == "Auth.AdminOtpEnabled" || s.SettingKey.StartsWith("Smtp."))
+            .ToDictionaryAsync(s => s.SettingKey, s => s.SettingValue, ct);
+
+        var portStr = map.GetValueOrDefault("Smtp.Port") ?? _config["Smtp:Port"];
+        var port = int.TryParse(portStr, out var parsedPort) && parsedPort > 0 ? parsedPort : 587;
+        var hasDbPass = !string.IsNullOrWhiteSpace(map.GetValueOrDefault("Smtp.Password"));
+        var hasCfgPass = !string.IsNullOrWhiteSpace(_config["Smtp:Password"]);
+
+        return new AdminAuthSmtpSettingsDto
+        {
+            AdminOtpEnabled = string.Equals(map.GetValueOrDefault("Auth.AdminOtpEnabled"), "true", StringComparison.OrdinalIgnoreCase),
+            SmtpHost = map.GetValueOrDefault("Smtp.Host") ?? _config["Smtp:Host"] ?? string.Empty,
+            SmtpPort = port,
+            SmtpEnableSsl = !string.Equals(map.GetValueOrDefault("Smtp.EnableSsl") ?? _config["Smtp:EnableSsl"], "false", StringComparison.OrdinalIgnoreCase),
+            SmtpUsername = map.GetValueOrDefault("Smtp.Username") ?? _config["Smtp:Username"] ?? string.Empty,
+            SmtpFromEmail = map.GetValueOrDefault("Smtp.FromEmail") ?? _config["Smtp:FromEmail"] ?? string.Empty,
+            SmtpFromName = map.GetValueOrDefault("Smtp.FromName") ?? "SolidBuilds",
+            HasSmtpPassword = hasDbPass || hasCfgPass
+        };
+    }
+
+    public async Task<AdminAuthSmtpSettingsDto> UpdateAdminAuthSmtpSettingsAsync(UpdateAdminAuthSmtpSettingsRequest request, int adminUserId, CancellationToken ct = default)
+    {
+        await Upsert("Auth.AdminOtpEnabled", request.AdminOtpEnabled ? "true" : "false", "Auth", ct);
+        await Upsert("Smtp.Host", request.SmtpHost.Trim(), "Smtp", ct);
+        await Upsert("Smtp.Port", request.SmtpPort.ToString(), "Smtp", ct);
+        await Upsert("Smtp.EnableSsl", request.SmtpEnableSsl ? "true" : "false", "Smtp", ct);
+        await Upsert("Smtp.Username", request.SmtpUsername.Trim(), "Smtp", ct);
+        await Upsert("Smtp.FromEmail", request.SmtpFromEmail.Trim(), "Smtp", ct);
+        await Upsert("Smtp.FromName", string.IsNullOrWhiteSpace(request.SmtpFromName) ? "SolidBuilds" : request.SmtpFromName.Trim(), "Smtp", ct);
+        if (!string.IsNullOrWhiteSpace(request.SmtpPassword))
+        {
+            await Upsert("Smtp.Password", request.SmtpPassword, "Smtp", ct);
+        }
+        await _uow.SaveChangesAsync(ct);
+
+        return await GetAdminAuthSmtpSettingsAsync(ct);
     }
 
     private async Task Upsert(string key, string value, string category, CancellationToken ct)

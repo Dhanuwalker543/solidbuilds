@@ -56,28 +56,20 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
         _client = factory.CreateClient();
     }
 
-    private async Task<string> AuthenticateAdminWithOtpAsync()
+    private async Task<string> AuthenticateAdminAsync()
     {
         var step1 = await _client.PostAsJsonAsync("/api/auth/admin-login", new
         {
-            email = "dhanusubramanir@gmail.com",
-            password = "Admin@12345",
+            email = "ops.admin@solidbuilds.io",
+            password = "SbAdmin#2026!94",
             rememberMe = true
         });
         Assert.Equal(HttpStatusCode.OK, step1.StatusCode);
         var challenge = await step1.Content.ReadFromJsonAsync<ApiResponse<AdminOtpChallengeResponse>>(JsonOpts);
-        Assert.True(challenge!.Data!.OtpRequired);
-        Assert.False(string.IsNullOrWhiteSpace(challenge.Data.OtpPreview));
-
-        var step2 = await _client.PostAsJsonAsync("/api/auth/admin-verify-otp", new
-        {
-            email = "dhanusubramanir@gmail.com",
-            otpCode = challenge.Data.OtpPreview!,
-            rememberMe = true
-        });
-        Assert.Equal(HttpStatusCode.OK, step2.StatusCode);
-        var auth = await step2.Content.ReadFromJsonAsync<ApiResponse<AuthResponse>>(JsonOpts);
-        return auth!.Data!.Token;
+        Assert.False(challenge!.Data!.OtpRequired);
+        Assert.NotNull(challenge.Data.Auth);
+        Assert.False(string.IsNullOrWhiteSpace(challenge.Data.Auth!.Token));
+        return challenge.Data.Auth.Token;
     }
 
     [Fact]
@@ -99,16 +91,16 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
     {
         var adminAttempt = await _client.PostAsJsonAsync("/api/auth/admin-login", new
         {
-            email = "alex.mercer@solidbuilds.io",
-            password = "User@12345",
+            email = "member.one@solidbuilds.io",
+            password = "SbMember#2026!48",
             rememberMe = false
         });
         Assert.Equal(HttpStatusCode.Forbidden, adminAttempt.StatusCode);
 
         var userLogin = await _client.PostAsJsonAsync("/api/auth/login", new
         {
-            email = "alex.mercer@solidbuilds.io",
-            password = "User@12345",
+            email = "member.one@solidbuilds.io",
+            password = "SbMember#2026!48",
             rememberMe = false
         });
         Assert.Equal(HttpStatusCode.OK, userLogin.StatusCode);
@@ -122,32 +114,95 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
     }
 
     [Fact]
-    public async Task AdminOtpFlow_RejectsInvalidOtp_AndIssuesTokenOnValidOtp()
+    public async Task AdminOtpToggle_DirectLoginWhenOff_AndOtpFlowWhenEnabled()
     {
+        // Only one user holds Admin role across the entire database
+        var token = await AuthenticateAdminAsync();
+        Assert.False(string.IsNullOrWhiteSpace(token));
+
+        using var usersReq = new HttpRequestMessage(HttpMethod.Get, "/api/users?page=1&pageSize=100");
+        usersReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var usersRes = await _client.SendAsync(usersReq);
+        Assert.Equal(HttpStatusCode.OK, usersRes.StatusCode);
+        var usersBody = await usersRes.Content.ReadFromJsonAsync<ApiResponse<List<AdminUserListItemDto>>>(JsonOpts);
+        Assert.Single(usersBody!.Data!, u => u.Roles.Contains("Admin"));
+
+        // Legacy support user must not pass admin login
+        var supportAttempt = await _client.PostAsJsonAsync("/api/auth/admin-login", new
+        {
+            email = "support@appstore.io",
+            password = "Support@12345",
+            rememberMe = false
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, supportAttempt.StatusCode);
+
+        // Turn Admin OTP ON and configure SMTP settings
+        using var toggleOnReq = new HttpRequestMessage(HttpMethod.Put, "/api/settings/admin/auth-smtp")
+        {
+            Content = JsonContent.Create(new
+            {
+                adminOtpEnabled = true,
+                smtpHost = "",
+                smtpPort = 587,
+                smtpEnableSsl = true,
+                smtpUsername = "",
+                smtpFromEmail = "noreply@solidbuilds.io",
+                smtpFromName = "SolidBuilds"
+            })
+        };
+        toggleOnReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var toggleOnRes = await _client.SendAsync(toggleOnReq);
+        Assert.Equal(HttpStatusCode.OK, toggleOnRes.StatusCode);
+
         var step1 = await _client.PostAsJsonAsync("/api/auth/admin-login", new
         {
-            email = "dhanusubramanir@gmail.com",
-            password = "Admin@12345",
+            email = "ops.admin@solidbuilds.io",
+            password = "SbAdmin#2026!94",
             rememberMe = false
         });
         Assert.Equal(HttpStatusCode.OK, step1.StatusCode);
+        var challenge = await step1.Content.ReadFromJsonAsync<ApiResponse<AdminOtpChallengeResponse>>(JsonOpts);
+        Assert.True(challenge!.Data!.OtpRequired);
+        Assert.False(string.IsNullOrWhiteSpace(challenge.Data.OtpPreview));
 
         var badVerify = await _client.PostAsJsonAsync("/api/auth/admin-verify-otp", new
         {
-            email = "dhanusubramanir@gmail.com",
+            email = "ops.admin@solidbuilds.io",
             otpCode = "000000",
             rememberMe = false
         });
         Assert.Equal(HttpStatusCode.Unauthorized, badVerify.StatusCode);
 
-        var token = await AuthenticateAdminWithOtpAsync();
-        Assert.False(string.IsNullOrWhiteSpace(token));
+        var goodVerify = await _client.PostAsJsonAsync("/api/auth/admin-verify-otp", new
+        {
+            email = "ops.admin@solidbuilds.io",
+            otpCode = challenge.Data.OtpPreview!,
+            rememberMe = false
+        });
+        Assert.Equal(HttpStatusCode.OK, goodVerify.StatusCode);
+
+        // Turn Admin OTP back OFF
+        using var toggleOffReq = new HttpRequestMessage(HttpMethod.Put, "/api/settings/admin/auth-smtp")
+        {
+            Content = JsonContent.Create(new
+            {
+                adminOtpEnabled = false,
+                smtpHost = "",
+                smtpPort = 587,
+                smtpEnableSsl = true,
+                smtpUsername = "",
+                smtpFromEmail = "",
+                smtpFromName = "SolidBuilds"
+            })
+        };
+        toggleOffReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(toggleOffReq)).StatusCode);
     }
 
     [Fact]
     public async Task AdminLogin_CanAccessAnalytics_AndExportReports_InCsvExcelPdf()
     {
-        var token = await AuthenticateAdminWithOtpAsync();
+        var token = await AuthenticateAdminAsync();
 
         using var dashReq = new HttpRequestMessage(HttpMethod.Get, "/api/analytics/dashboard?granularity=monthly");
         dashReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -223,7 +278,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
     [Fact]
     public async Task AdminEndToEnd_CategoryCrud_AppPublishAndDownload_SupportLifecycle()
     {
-        var token = await AuthenticateAdminWithOtpAsync();
+        var token = await AuthenticateAdminAsync();
 
         var catPayload = new
         {
@@ -346,7 +401,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
         Assert.Equal(HttpStatusCode.TooManyRequests, blockedRes.StatusCode);
 
         // 4. Verify human challenge flow issues X-Human-Pass token and Admin can inspect detections & manage IP rules
-        var adminToken = await AuthenticateAdminWithOtpAsync();
+        var adminToken = await AuthenticateAdminAsync();
 
         using var ovReq = new HttpRequestMessage(HttpMethod.Get, "/api/security/overview?dataScope=live");
         ovReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
