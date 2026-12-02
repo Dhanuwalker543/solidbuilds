@@ -13,7 +13,7 @@ import { CoffeeWidgetComponent } from '../../../shared/components/coffee-widget.
 import { GlassAppCardComponent } from '../../../shared/components/glass-app-card.component';
 import { SearchSuggestionsComponent } from '../../../shared/components/search-suggestions.component';
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-card.component';
-import { ClipRevealDirective, CursorSpotlightDirective, GsapHeroDirective, GsapScrollDirective, MagneticDirective, ScrollRevealDirective, SpotlightGroupDirective } from '../../../shared/directives/motion.directives';
+import { ClipRevealDirective, CursorSpotlightDirective, GsapHeroDirective, MagneticDirective, ScrollRevealDirective, SpotlightGroupDirective } from '../../../shared/directives/motion.directives';
 import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
 
 @Component({
@@ -31,7 +31,6 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
     CoffeeWidgetComponent,
     ScrollRevealDirective,
     GsapHeroDirective,
-    GsapScrollDirective,
     ClipRevealDirective,
     MagneticDirective,
     CursorSpotlightDirective,
@@ -429,94 +428,6 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
             }
           </div>
         }
-      </section>
-
-      <!-- TOP CHARTS — APPLE APP STORE RANKED GRID (TRENDING + MOST DOWNLOADED) -->
-      <section appGsapScroll>
-        <div class="flex items-end justify-between gap-4 border-t border-[#181A1B]/20 pt-5 mb-6 sm:mb-8">
-          <div class="min-w-0 flex-1">
-            <span class="text-[10px] font-mono uppercase tracking-[0.22em] text-[#454849]">Real-Time Rankings</span>
-            <h2 class="text-2xl sm:text-4xl font-semibold tracking-tight text-[#181A1B] mt-1">Top Charts</h2>
-          </div>
-          <a routerLink="/trending" class="btn-pill-glass !text-xs shrink-0 whitespace-nowrap">
-            <span>Full Leaderboard</span>
-            <app-icon name="arrow-right" [size]="13"></app-icon>
-          </a>
-        </div>
-
-        <div class="flex md:hidden overflow-x-auto snap-x snap-mandatory gap-4 pb-2 no-scrollbar -mx-4 px-4">
-          @for (app of trendingApps(); track app.id) {
-            <div class="shrink-0">
-              <app-glass-card [app]="app" (downloadRequested)="handleDownload($event)"></app-glass-card>
-            </div>
-          }
-        </div>
-
-        <div class="hidden md:grid md:grid-cols-2 gap-6">
-          <!-- Column A: Trending -->
-          <div class="glass-surface rounded-3xl p-6 space-y-3 min-w-0">
-            <div class="flex items-center justify-between pb-2 border-b border-[#D9DADB]/80">
-              <h3 class="text-sm font-semibold text-[#181A1B]">Trending Now</h3>
-              <a routerLink="/trending" class="text-[11px] font-mono text-[#454849] hover:text-[#181A1B] hover:underline">See all</a>
-            </div>
-            <div class="divide-y divide-[#D9DADB]/60">
-              @for (app of trendingApps().slice(0, 4); track app.id; let idx = $index) {
-                <div
-                  [routerLink]="['/applications', app.id]"
-                  class="py-3 flex items-center justify-between gap-3 hover:bg-white/50 px-2 rounded-xl transition-colors cursor-pointer"
-                >
-                  <div class="flex items-center gap-3 min-w-0">
-                    <span class="w-6 text-center font-mono text-sm font-semibold text-[#181A1B]">{{ idx + 1 }}</span>
-                    <img [src]="app.logoUrl" [alt]="app.name" class="w-11 h-11 rounded-2xl object-cover bg-[#E8E9E7] shrink-0" />
-                    <div class="min-w-0">
-                      <h4 class="text-sm font-semibold text-[#181A1B] truncate">{{ app.name }}</h4>
-                      <p class="text-[11px] text-[#454849] truncate">{{ app.categoryName }} · {{ app.averageRating.toFixed(1) }} &#9733;</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    (click)="$event.stopPropagation(); handleDownload(app)"
-                    class="btn-pill-glass !py-1.5 !px-3.5 !text-xs shrink-0"
-                  >
-                    Get
-                  </button>
-                </div>
-              }
-            </div>
-          </div>
-
-          <!-- Column B: Most Downloaded -->
-          <div class="glass-surface rounded-3xl p-6 space-y-3 min-w-0">
-            <div class="flex items-center justify-between pb-2 border-b border-[#D9DADB]/80">
-              <h3 class="text-sm font-semibold text-[#181A1B]">Most Downloaded</h3>
-              <a routerLink="/applications" [queryParams]="{ sortBy: 'downloads' }" class="text-[11px] font-mono text-[#454849] hover:text-[#181A1B] hover:underline">See all</a>
-            </div>
-            <div class="divide-y divide-[#D9DADB]/60">
-              @for (app of mostDownloadedApps().slice(0, 4); track app.id; let idx = $index) {
-                <div
-                  [routerLink]="['/applications', app.id]"
-                  class="py-3 flex items-center justify-between gap-3 hover:bg-white/50 px-2 rounded-xl transition-colors cursor-pointer"
-                >
-                  <div class="flex items-center gap-3 min-w-0">
-                    <span class="w-6 text-center font-mono text-sm font-semibold text-[#181A1B]">{{ idx + 1 }}</span>
-                    <img [src]="app.logoUrl" [alt]="app.name" class="w-11 h-11 rounded-2xl object-cover bg-[#E8E9E7] shrink-0" />
-                    <div class="min-w-0">
-                      <h4 class="text-sm font-semibold text-[#181A1B] truncate">{{ app.name }}</h4>
-                      <p class="text-[11px] text-[#454849] truncate">{{ app.totalDownloads | compactNumber }} downloads</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    (click)="$event.stopPropagation(); handleDownload(app)"
-                    class="btn-pill-glass !py-1.5 !px-3.5 !text-xs shrink-0"
-                  >
-                    Get
-                  </button>
-                </div>
-              }
-            </div>
-          </div>
-        </div>
       </section>
 
       <!-- CATEGORIES SHOWCASE — MOBILE-STYLE APP ICON SHELVES WITH CURSOR GLOW & VIEW ALL -->
