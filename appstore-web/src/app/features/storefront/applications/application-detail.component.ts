@@ -59,11 +59,11 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
             <div class="pointer-events-none absolute inset-x-0 bottom-0 h-36 sm:h-44 gradual-blur-layer bg-gradient-to-t from-[#121415]/92 via-[#121415]/45 to-transparent"></div>
 
             <div class="relative z-10 w-full p-5 sm:p-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-              <div class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+              <div class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 min-w-0">
                 <div class="w-18 h-18 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl p-1 bg-white shadow-xl border border-white/40 shrink-0 overflow-hidden">
                   <img [src]="item.logoUrl" [alt]="item.name" class="w-full h-full object-cover rounded-[14px] sm:rounded-[20px]" />
                 </div>
-                <div class="space-y-1.5 sm:space-y-2">
+                <div class="space-y-1.5 sm:space-y-2 min-w-0">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="px-3 py-0.5 rounded-full text-xs font-medium bg-white/15 text-[#F4F4F1] border border-white/25 backdrop-blur-md">
                       {{ item.categoryName }}
@@ -71,7 +71,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                     <span class="font-mono text-xs text-[#D9DADB]">v{{ item.currentVersion }}</span>
                     <span class="font-mono text-xs text-[#A8AAA7]">&middot; {{ item.applicationSize }}</span>
                   </div>
-                  <h1 class="text-2xl sm:text-4xl font-semibold tracking-tight text-white">{{ item.name }}</h1>
+                  <h1 class="text-2xl sm:text-4xl font-semibold tracking-tight text-white break-words">{{ item.name }}</h1>
                   <p class="text-xs sm:text-sm text-[#D9DADB]">
                     By <strong class="font-medium text-white">{{ item.developerName }}</strong>
                     @if (item.applicationWebsite) {
@@ -139,11 +139,34 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
         }
 
         <!-- Details Grid: Overview + Specs + Version History -->
-        <section class="mt-10 grid lg:grid-cols-12 gap-8">
-          <div class="lg:col-span-8 space-y-8">
-            <div class="glass-surface rounded-3xl p-7 space-y-4">
+        <section class="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div class="lg:col-span-8 min-w-0 space-y-8">
+            <div class="glass-surface rounded-3xl p-6 sm:p-7 space-y-4">
               <h2 class="text-xl font-semibold text-[#181A1B]">Overview</h2>
-              <p class="text-sm leading-7 text-[#252728] whitespace-pre-line">{{ item.fullDescription }}</p>
+              <div>
+                <p
+                  class="text-sm leading-7 text-[#252728] whitespace-pre-line break-words transition-all"
+                  [class]="isDescriptionLong(item.fullDescription) && !descriptionExpanded() ? 'line-clamp-5' : ''"
+                >
+                  {{ item.fullDescription }}
+                </p>
+                @if (isDescriptionLong(item.fullDescription)) {
+                  <div class="pt-3.5">
+                    <button
+                      type="button"
+                      (click)="descriptionExpanded.set(!descriptionExpanded())"
+                      class="read-more-green inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-tight cursor-pointer transition-colors"
+                    >
+                      <span>{{ descriptionExpanded() ? 'Show less' : 'Read more' }}</span>
+                      <app-icon
+                        name="chevron-down"
+                        [size]="13"
+                        [customClass]="descriptionExpanded() ? 'rotate-180 transition-transform duration-200' : 'transition-transform duration-200'"
+                      ></app-icon>
+                    </button>
+                  </div>
+                }
+              </div>
             </div>
 
             <!-- Version History -->
@@ -175,7 +198,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
           </div>
 
           <!-- Technical Specifications Sidebar (Split-Screen Pinned) -->
-          <aside class="lg:col-span-4 space-y-6 lg:sticky lg:top-24 lg:self-start">
+          <aside class="lg:col-span-4 min-w-0 space-y-6 lg:sticky lg:top-24 lg:self-start">
             <div class="glass-surface rounded-3xl p-6 space-y-5">
               <h3 class="text-base font-semibold text-[#181A1B]">Technical Specifications</h3>
               <dl class="space-y-4 text-xs">
@@ -371,6 +394,7 @@ export class ApplicationDetailComponent implements OnInit {
   readonly lastDownload = signal<DownloadResponse | null>(null);
   readonly lightboxUrl = signal<string | null>(null);
   readonly reportTarget = signal<ReviewDto | null>(null);
+  readonly descriptionExpanded = signal(false);
   reportReason = '';
 
   readonly reviewForm = this.fb.nonNullable.group({
@@ -390,6 +414,7 @@ export class ApplicationDetailComponent implements OnInit {
   private loadAll(id: number): void {
     this.loading.set(true);
     this.lastDownload.set(null);
+    this.descriptionExpanded.set(false);
     this.storeApi.getApplicationDetail(id).subscribe({
       next: (res) => {
         this.app.set(res.data);
@@ -401,6 +426,12 @@ export class ApplicationDetailComponent implements OnInit {
       },
     });
     this.refreshReviews(id);
+  }
+
+  isDescriptionLong(text: string | null | undefined): boolean {
+    if (!text) return false;
+    const lineBreaks = (text.match(/\n/g) ?? []).length;
+    return text.trim().length > 260 || lineBreaks >= 4;
   }
 
   private refreshReviews(id: number): void {

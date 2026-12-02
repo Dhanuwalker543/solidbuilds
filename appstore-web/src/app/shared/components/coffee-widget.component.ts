@@ -12,9 +12,9 @@ import { AppIconComponent } from './app-icon.component';
   imports: [ReactiveFormsModule, AppIconComponent],
   template: `
     <div class="glass-card p-5 sm:p-7 md:p-10 relative overflow-hidden">
-      <div class="grid lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
         <!-- Left: UPI QR & Payment Instructions -->
-        <div class="lg:col-span-5 space-y-5 sm:space-y-6">
+        <div class="lg:col-span-5 min-w-0 space-y-5 sm:space-y-6">
           <div class="flex items-center gap-3">
             <span class="circle-index">UPI</span>
             <div>

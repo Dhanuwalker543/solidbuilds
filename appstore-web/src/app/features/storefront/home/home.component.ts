@@ -44,9 +44,9 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
       <app-ambient-particles></app-ambient-particles>
 
       <div class="page-shell relative z-10">
-        <div class="grid lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
           <!-- Left: Editorial Typography + Search Pill -->
-          <div appGsapHero class="lg:col-span-6 flex flex-col justify-between space-y-6 sm:space-y-8">
+          <div appGsapHero class="lg:col-span-6 min-w-0 w-full flex flex-col justify-between space-y-6 sm:space-y-8">
             <div class="space-y-4 sm:space-y-6">
               <div data-hero-stagger class="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full border border-[#C5C8C7] bg-white/75 text-[11px] font-mono uppercase tracking-[0.18em] text-[#454849]">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#181A1B]"></span>
@@ -119,11 +119,11 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
           </div>
 
           <!-- Right: Magazine Banner Spotlight Stage -->
-          <div class="lg:col-span-6 flex flex-col gap-3" appArcScroll [arcRadius]="12" [arcRotateFactor]="0.01">
+          <div class="lg:col-span-6 min-w-0 w-full flex flex-col gap-3" appArcScroll [arcRadius]="12" [arcRotateFactor]="0.01">
             @if (loading()) {
               <app-skeleton-loader variant="card"></app-skeleton-loader>
             } @else if (activeSpotlight(); as spot) {
-              <div appCursorSpotlight class="glass-card-dark rounded-3xl overflow-hidden flex-1 flex flex-col justify-between shadow-2xl border border-white/15">
+              <div appCursorSpotlight class="glass-card-dark w-full max-w-full min-w-0 rounded-3xl overflow-hidden flex-1 flex flex-col justify-between shadow-2xl border border-white/15">
                 <!-- Artwork Banner Vignette OR Logo Colour Smudge + Gradual Blur -->
                 <div class="relative h-48 sm:h-56 w-full overflow-hidden border-b border-white/10 bg-[#121415]">
                   @if (spot.bannerUrl) {
@@ -133,18 +133,18 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                   }
                   <div class="pointer-events-none absolute inset-0 banner-vignette"></div>
                   <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 gradual-blur-layer bg-gradient-to-t from-[#121415]/95 to-transparent"></div>
-                  <div class="absolute top-4 left-4 right-4 z-10 flex items-center justify-between gap-2">
-                    <span class="px-3 py-1 rounded-full text-[10px] font-mono uppercase tracking-[0.18em] bg-[#181A1B]/75 backdrop-blur-md text-[#F4F4F1] border border-white/20">
+                  <div class="absolute top-3.5 left-3.5 right-3.5 sm:top-4 sm:left-4 sm:right-4 z-10 flex items-center justify-between gap-2 min-w-0">
+                    <span class="px-2.5 sm:px-3 py-1 rounded-full text-[9.5px] sm:text-[10px] font-mono uppercase tracking-[0.16em] bg-[#181A1B]/75 backdrop-blur-md text-[#F4F4F1] border border-white/20 truncate">
                       Editor's Spotlight
                     </span>
-                    <div class="flex items-center gap-1">
+                    <div class="flex items-center gap-1 shrink-0">
                       @for (item of featuredApps(); track item.id; let idx = $index) {
                         <button
                           type="button"
                           (click)="spotlightIndex.set(idx)"
-                          class="w-7 h-7 rounded-full text-[11px] font-mono transition-all cursor-pointer border backdrop-blur-md"
+                          class="w-6.5 h-6.5 sm:w-7 sm:h-7 rounded-full text-[11px] font-mono transition-all cursor-pointer border backdrop-blur-md"
                           [class]="spotlightIndex() === idx
-                            ? 'bg-[#F4F4F1] text-[#181A1B] border-[#F4F4F1]'
+                            ? 'btn-solid-light border-[#F4F4F1]'
                             : 'bg-[#181A1B]/60 text-[#D9DADB] border-white/25 hover:border-white/60'"
                         >
                           {{ idx + 1 }}
@@ -154,13 +154,13 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                   </div>
                 </div>
 
-                <div class="p-5 sm:p-6 space-y-4">
-                  <div class="flex items-center justify-between gap-4">
-                    <div class="flex items-center gap-3.5 min-w-0">
-                      <img [src]="spot.logoUrl" [alt]="spot.name" class="w-13 h-13 rounded-2xl bg-[#F4F4F1] p-0.5 object-cover shrink-0 shadow" />
-                      <div class="min-w-0">
-                        <p class="text-[10px] font-mono text-[#A8AAA7] uppercase tracking-widest">{{ spot.categoryName }} · v{{ spot.currentVersion }}</p>
-                        <h2 class="text-xl sm:text-2xl font-semibold text-[#F4F4F1] truncate">{{ spot.name }}</h2>
+                <div class="p-4 sm:p-6 space-y-4 min-w-0 w-full">
+                  <div class="flex items-center justify-between gap-2.5 sm:gap-4 min-w-0">
+                    <div class="flex items-center gap-3 sm:gap-3.5 min-w-0 flex-1">
+                      <img [src]="spot.logoUrl" [alt]="spot.name" class="w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-[#F4F4F1] p-0.5 object-cover shrink-0 shadow" />
+                      <div class="min-w-0 flex-1">
+                        <p class="text-[10px] font-mono text-[#A8AAA7] uppercase tracking-wider sm:tracking-widest truncate">{{ spot.categoryName }} · v{{ spot.currentVersion }}</p>
+                        <h2 class="text-lg sm:text-2xl font-semibold text-[#F4F4F1] truncate">{{ spot.name }}</h2>
                       </div>
                     </div>
                     <span class="font-mono text-xs text-[#F4F4F1] px-2.5 py-1 rounded-full bg-white/10 border border-white/15 shrink-0">
@@ -168,16 +168,16 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                     </span>
                   </div>
 
-                  <p class="text-xs sm:text-sm text-[#D9DADB] leading-relaxed line-clamp-2">
+                  <p class="text-xs sm:text-sm text-[#D9DADB] leading-relaxed line-clamp-2 break-words">
                     {{ spot.shortDescription }}
                   </p>
 
-                  <div class="flex items-center gap-2.5 pt-1">
-                    <button type="button" (click)="handleDownload(spot)" class="flex-1 py-2.5 px-5 rounded-full btn-solid-light text-xs font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-2">
+                  <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 pt-1">
+                    <button type="button" (click)="handleDownload(spot)" class="flex-1 min-w-0 py-2.5 px-4 sm:px-5 rounded-full btn-solid-light text-xs font-semibold transition-all cursor-pointer inline-flex items-center justify-center gap-2">
                       <app-icon name="download" [size]="14"></app-icon>
-                      <span>Download Release</span>
+                      <span class="truncate">Download Release</span>
                     </button>
-                    <a [routerLink]="['/applications', spot.id]" class="py-2.5 px-4 rounded-full border border-white/25 text-xs text-[#F4F4F1] hover:bg-white/10 transition-all">
+                    <a [routerLink]="['/applications', spot.id]" class="py-2.5 px-4 rounded-full border border-white/25 text-xs text-[#F4F4F1] hover:bg-white/10 transition-all shrink-0">
                       Inspect
                     </a>
                   </div>
@@ -190,7 +190,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
     </section>
 
     <!-- INTERACTIVE APP DOCK KINETIC TRACK -->
-    <div class="mb-10 sm:mb-14">
+    <div class="mb-10 sm:mb-14 w-full [overflow-x:clip]">
       <app-kinetic-track [apps]="dockApps()"></app-kinetic-track>
     </div>
 
@@ -284,7 +284,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
 
         <div class="hidden md:grid md:grid-cols-2 gap-6">
           <!-- Column A: Trending -->
-          <div class="glass-surface rounded-3xl p-6 space-y-3">
+          <div class="glass-surface rounded-3xl p-6 space-y-3 min-w-0">
             <div class="flex items-center justify-between pb-2 border-b border-[#D9DADB]/80">
               <h3 class="text-sm font-semibold text-[#181A1B]">Trending Now</h3>
               <a routerLink="/trending" class="text-[11px] font-mono text-[#454849] hover:text-[#181A1B] hover:underline">See all</a>
@@ -316,7 +316,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
           </div>
 
           <!-- Column B: Most Downloaded -->
-          <div class="glass-surface rounded-3xl p-6 space-y-3">
+          <div class="glass-surface rounded-3xl p-6 space-y-3 min-w-0">
             <div class="flex items-center justify-between pb-2 border-b border-[#D9DADB]/80">
               <h3 class="text-sm font-semibold text-[#181A1B]">Most Downloaded</h3>
               <a routerLink="/applications" [queryParams]="{ sortBy: 'downloads' }" class="text-[11px] font-mono text-[#454849] hover:text-[#181A1B] hover:underline">See all</a>

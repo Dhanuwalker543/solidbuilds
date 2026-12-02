@@ -52,7 +52,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                     <a [routerLink]="['/applications', app.id]" class="text-xs sm:text-sm font-semibold text-[#181A1B] hover:underline truncate block">
                       {{ app.name }}
                     </a>
-                    <span class="text-[11px] sm:text-xs text-[#454849]">{{ app.categoryName }} &middot; v{{ app.currentVersion }}</span>
+                    <span class="text-[11px] sm:text-xs text-[#454849] truncate block">{{ app.categoryName }} &middot; v{{ app.currentVersion }}</span>
                   </div>
                 </div>
                 <div class="flex items-center gap-5 shrink-0 text-xs font-mono">

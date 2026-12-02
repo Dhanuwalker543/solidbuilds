@@ -40,8 +40,13 @@
     background-color: var(--pearl-white);
     color: var(--charcoal);
     scroll-behavior: smooth;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    overflow-x: clip;
   }
 
   code, pre, .font-mono {
@@ -529,8 +534,11 @@
 
 .viewport-bezel {
   position: fixed;
-  inset: 5px;
-  border-radius: 18px;
+  top: 5px;
+  left: 5px;
+  right: 5px;
+  bottom: -32px;
+  border-radius: 18px 18px 0 0;
   box-shadow: 0 0 0 24px var(--notch-bg);
   pointer-events: none;
   z-index: 46;
@@ -539,7 +547,10 @@
 
 @media (min-width: 1024px) {
   .viewport-bezel {
-    inset: 7px;
+    top: 7px;
+    left: 7px;
+    right: 7px;
+    bottom: 7px;
     border-radius: 22px;
   }
 }
@@ -603,6 +614,27 @@
 .btn-solid-light:hover,
 [data-theme='dark'] .btn-solid-light:hover {
   background-color: #FFFFFF !important;
+}
+
+/* Understated Apple editorial green for expandable long descriptions */
+.read-more-green {
+  color: #1F7A42;
+  background-color: rgba(31, 122, 66, 0.10);
+  border: 1px solid rgba(31, 122, 66, 0.24);
+}
+
+.read-more-green:hover {
+  background-color: rgba(31, 122, 66, 0.16);
+}
+
+[data-theme='dark'] .read-more-green {
+  color: #34C759;
+  background-color: rgba(52, 199, 89, 0.14);
+  border: 1px solid rgba(52, 199, 89, 0.28);
+}
+
+[data-theme='dark'] .read-more-green:hover {
+  background-color: rgba(52, 199, 89, 0.22);
 }
 
 /* Smooth App-to-Detail View Transitions Morphing */

@@ -16,7 +16,7 @@ import { AppIconComponent } from './app-icon.component';
       (click)="selectedTransition.set(true)"
       [style.view-transition-name]="selectedTransition() ? 'sb-selected-app' : null"
       [class]="mobileFluid
-        ? 'flex md:hidden flex-col items-start w-full group'
+        ? 'flex md:hidden flex-col items-start w-full min-w-0 group'
         : 'flex md:hidden flex-col items-start w-[88px] shrink-0 snap-start group'"
     >
       <div
@@ -31,7 +31,7 @@ import { AppIconComponent } from './app-icon.component';
           loading="lazy"
         />
       </div>
-      <h3 class="mt-2 text-[11px] leading-[1.28] font-medium text-[#181A1B] line-clamp-2 w-full">
+      <h3 class="mt-2 text-[11px] leading-[1.28] font-medium text-[#181A1B] line-clamp-2 break-words w-full">
         {{ app.name }}
       </h3>
       <div class="mt-0.5 inline-flex items-center gap-0.5 text-[10px] font-mono text-[#454849]">
