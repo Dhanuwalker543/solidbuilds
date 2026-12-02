@@ -125,9 +125,9 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
               <app-skeleton-loader variant="card"></app-skeleton-loader>
             </div>
           </div>
-        } @else if (activeCarouselSlide(); as slide) {
+        } @else if (carouselSlides().length > 0) {
           <div appSpotlightGroup class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
-            <!-- Left Main Bento Carousel (60-66%) -->
+            <!-- Left Main Bento Carousel (60-66%) with Continuous Horizontal Slide Transition + Fluent Cursor Glow -->
             <div class="lg:col-span-7 xl:col-span-8 min-w-0 flex flex-col">
               <div
                 class="relative group min-w-0 flex-1"
@@ -136,80 +136,94 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                 (touchstart)="onCarouselTouchStart($event)"
                 (touchend)="onCarouselTouchEnd($event)"
               >
-                <article
-                  [routerLink]="['/applications', slide.id]"
-                  (pointerdown)="selectedTransitionAppId.set(slide.id)"
-                  (click)="selectedTransitionAppId.set(slide.id)"
-                  [style.view-transition-name]="selectedTransitionAppId() === slide.id ? 'sb-selected-app' : null"
+                <div
                   appCursorSpotlight
                   spotlightTone="dark"
-                  class="relative w-full h-[300px] sm:h-[360px] lg:h-[420px] min-w-0 rounded-3xl overflow-hidden border border-white/15 bg-[#141619] cursor-pointer shadow-2xl"
+                  class="relative w-full h-[300px] sm:h-[360px] lg:h-[420px] min-w-0 rounded-3xl overflow-hidden border border-white/15 bg-[#141619] shadow-2xl"
                 >
-                  @if (slide.bannerUrl) {
-                    <img
-                      [src]="slide.bannerUrl"
-                      [alt]="slide.name"
-                      class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
-                    />
-                  } @else {
-                    <img
-                      [src]="slide.logoUrl"
-                      [alt]="slide.name"
-                      class="absolute inset-0 w-full h-full object-cover logo-smudge-bg"
-                      aria-hidden="true"
-                    />
-                  }
+                  <div
+                    #carouselTrack
+                    (transitionend)="onCarouselTrackTransitionEnd($event)"
+                    [style.transform]="'translate3d(' + (-effectiveCarouselTrackIndex() * 100) + '%, 0, 0)'"
+                    [style.transition]="carouselTransitionOn() ? 'transform 560ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none'"
+                    class="flex h-full will-change-transform"
+                  >
+                    @for (slide of extendedCarouselSlides(); track $index) {
+                      <article
+                        [routerLink]="['/applications', slide.id]"
+                        (pointerdown)="selectedTransitionAppId.set(slide.id)"
+                        (click)="selectedTransitionAppId.set(slide.id)"
+                        [style.view-transition-name]="isPrimarySlideSlot($index) && selectedTransitionAppId() === slide.id ? 'sb-selected-app' : null"
+                        class="relative w-full h-full shrink-0 cursor-pointer overflow-hidden flex-none"
+                      >
+                        @if (slide.bannerUrl) {
+                          <img
+                            [src]="slide.bannerUrl"
+                            [alt]="slide.name"
+                            class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                          />
+                        } @else {
+                          <img
+                            [src]="slide.logoUrl"
+                            [alt]="slide.name"
+                            class="absolute inset-0 w-full h-full object-cover logo-smudge-bg"
+                            aria-hidden="true"
+                          />
+                        }
 
-                  <!-- Progressive Left Gradual Blur (Zero Vignette) -->
-                  <div class="pointer-events-none absolute inset-y-0 left-0 w-[94%] sm:w-[76%] gradual-blur-left"></div>
-                  <div class="pointer-events-none absolute inset-x-0 bottom-0 h-28 sm:hidden gradual-blur-bottom"></div>
+                        <!-- Progressive Left Gradual Blur (Zero Vignette) -->
+                        <div class="pointer-events-none absolute inset-y-0 left-0 w-[94%] sm:w-[76%] gradual-blur-left"></div>
+                        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-28 sm:hidden gradual-blur-bottom"></div>
 
-                  <!-- Caption Block (Left Zone) -->
-                  <div class="relative z-10 h-full p-5 sm:p-8 lg:p-10 flex flex-col justify-between max-w-full sm:max-w-[56%] min-w-0">
-                    <div class="flex flex-wrap items-center gap-2 min-w-0">
-                      <span class="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[10px] font-mono uppercase tracking-[0.16em] text-[#F4F4F1] truncate max-w-[200px] sm:max-w-none">
-                        {{ slide.categoryName }} &middot; v{{ slide.currentVersion }}
-                      </span>
-                      <span class="font-mono text-[10.5px] text-[#F4F4F1] px-2 py-0.5 rounded-full bg-white/12 border border-white/15 shrink-0">
-                        {{ slide.averageRating.toFixed(1) }} &#9733;
-                      </span>
-                    </div>
+                        <!-- Caption Block (Left Zone) -->
+                        <div class="relative z-10 h-full p-5 sm:p-8 lg:p-10 flex flex-col justify-between max-w-full sm:max-w-[56%] min-w-0">
+                          <div class="flex flex-wrap items-center gap-2 min-w-0">
+                            <span class="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[10px] font-mono uppercase tracking-[0.16em] text-[#F4F4F1] truncate max-w-[200px] sm:max-w-none">
+                              {{ slide.categoryName }} &middot; v{{ slide.currentVersion }}
+                            </span>
+                            <span class="font-mono text-[10.5px] text-[#F4F4F1] px-2 py-0.5 rounded-full bg-white/12 border border-white/15 shrink-0">
+                              {{ slide.averageRating.toFixed(1) }} &#9733;
+                            </span>
+                          </div>
 
-                    <div class="space-y-3 sm:space-y-4 min-w-0">
-                      <div class="flex items-center gap-3 sm:gap-3.5 min-w-0">
-                        <img [src]="slide.logoUrl" [alt]="slide.name" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#F4F4F1] p-0.5 object-cover shrink-0 shadow-lg" />
-                        <div class="min-w-0 flex-1">
-                          <h2 class="text-xl sm:text-3xl lg:text-[2.15rem] font-semibold tracking-tight text-white truncate">
-                            {{ slide.name }}
-                          </h2>
-                          <p class="text-[11px] font-mono text-[#D9DADB] truncate">{{ slide.totalDownloads | compactNumber }} downloads</p>
+                          <div class="space-y-3 sm:space-y-4 min-w-0">
+                            <div class="flex items-center gap-3 sm:gap-3.5 min-w-0">
+                              <img [src]="slide.logoUrl" [alt]="slide.name" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#F4F4F1] p-0.5 object-cover shrink-0 shadow-lg" />
+                              <div class="min-w-0 flex-1">
+                                <h2 class="text-xl sm:text-3xl lg:text-[2.15rem] font-semibold tracking-tight text-white truncate">
+                                  {{ slide.name }}
+                                </h2>
+                                <p class="text-[11px] font-mono text-[#D9DADB] truncate">{{ slide.totalDownloads | compactNumber }} downloads</p>
+                              </div>
+                            </div>
+
+                            <p class="text-xs sm:text-sm text-[#E8E9E7] leading-relaxed line-clamp-2 break-words">
+                              {{ slide.shortDescription }}
+                            </p>
+
+                            <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-0.5">
+                              <button
+                                type="button"
+                                (click)="$event.stopPropagation(); handleDownload(slide)"
+                                class="py-2 px-4 sm:px-5 rounded-full btn-solid-light text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-md whitespace-nowrap"
+                              >
+                                <app-icon name="download" [size]="13"></app-icon>
+                                <span>Get Release</span>
+                              </button>
+                              <a
+                                [routerLink]="['/applications', slide.id]"
+                                (click)="$event.stopPropagation()"
+                                class="py-2 px-4 rounded-full border border-white/30 bg-white/10 backdrop-blur-sm text-xs font-medium text-[#F4F4F1] hover:bg-white/20 transition-all whitespace-nowrap"
+                              >
+                                Details
+                              </a>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-
-                      <p class="text-xs sm:text-sm text-[#E8E9E7] leading-relaxed line-clamp-2 break-words">
-                        {{ slide.shortDescription }}
-                      </p>
-
-                      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-0.5">
-                        <button
-                          type="button"
-                          (click)="$event.stopPropagation(); handleDownload(slide)"
-                          class="py-2 px-4 sm:px-5 rounded-full btn-solid-light text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-md"
-                        >
-                          <app-icon name="download" [size]="13"></app-icon>
-                          <span>Get Release</span>
-                        </button>
-                        <a
-                          [routerLink]="['/applications', slide.id]"
-                          (click)="$event.stopPropagation()"
-                          class="py-2 px-4 rounded-full border border-white/30 bg-white/10 backdrop-blur-sm text-xs font-medium text-[#F4F4F1] hover:bg-white/20 transition-all"
-                        >
-                          Details
-                        </a>
-                      </div>
-                    </div>
+                      </article>
+                    }
                   </div>
-                </article>
+                </div>
 
                 @if (carouselSlides().length > 1) {
                   <!-- Left / Right Carousel Arrows -->
@@ -241,7 +255,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                       (click)="goToSlide(idx)"
                       [attr.aria-label]="'Show ' + item.name"
                       class="h-1.5 rounded-full transition-all duration-300 cursor-pointer"
-                      [class]="(activeSlideIndex() % carouselSlides().length) === idx
+                      [class]="activeSlideIndex() === idx
                         ? 'w-6 bg-[#181A1B]'
                         : 'w-1.5 bg-[#A8AAA7]/60 hover:bg-[#454849]'"
                     ></button>
@@ -354,11 +368,11 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
       <!-- TODAY'S CURATED STORY BENTO (FEATURED) -->
       <section appClipReveal>
         <div class="flex items-end justify-between gap-4 border-t border-[#181A1B]/20 pt-5 mb-6 sm:mb-8">
-          <div>
+          <div class="min-w-0 flex-1">
             <span class="text-[10px] font-mono uppercase tracking-[0.22em] text-[#454849]">Today &middot; Curated Editorial</span>
             <h2 class="text-2xl sm:text-4xl font-semibold tracking-tight text-[#181A1B] mt-1">Featured Releases</h2>
           </div>
-          <a routerLink="/applications" [queryParams]="{ collection: 'featured' }" class="btn-pill-glass !text-xs">
+          <a routerLink="/applications" [queryParams]="{ collection: 'featured' }" class="btn-pill-glass !text-xs shrink-0 whitespace-nowrap">
             <span>All Featured</span>
             <app-icon name="arrow-right" [size]="13"></app-icon>
           </a>
@@ -420,11 +434,11 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
       <!-- TOP CHARTS — APPLE APP STORE RANKED GRID (TRENDING + MOST DOWNLOADED) -->
       <section appGsapScroll>
         <div class="flex items-end justify-between gap-4 border-t border-[#181A1B]/20 pt-5 mb-6 sm:mb-8">
-          <div>
+          <div class="min-w-0 flex-1">
             <span class="text-[10px] font-mono uppercase tracking-[0.22em] text-[#454849]">Real-Time Rankings</span>
             <h2 class="text-2xl sm:text-4xl font-semibold tracking-tight text-[#181A1B] mt-1">Top Charts</h2>
           </div>
-          <a routerLink="/trending" class="btn-pill-glass !text-xs">
+          <a routerLink="/trending" class="btn-pill-glass !text-xs shrink-0 whitespace-nowrap">
             <span>Full Leaderboard</span>
             <app-icon name="arrow-right" [size]="13"></app-icon>
           </a>
@@ -505,25 +519,25 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
         </div>
       </section>
 
-      <!-- CATEGORIES SHOWCASE — SLIDING APP ROWS WITH CURSOR GLOW & VIEW ALL -->
+      <!-- CATEGORIES SHOWCASE — MOBILE-STYLE APP ICON SHELVES WITH CURSOR GLOW & VIEW ALL -->
       <section appScrollReveal class="space-y-8 sm:space-y-10">
         <div class="flex items-end justify-between gap-4 border-t border-[#181A1B]/20 pt-5">
-          <div>
+          <div class="min-w-0 flex-1">
             <span class="text-[10px] font-mono uppercase tracking-[0.22em] text-[#454849]">Browse by Discipline</span>
             <h2 class="text-2xl sm:text-4xl font-semibold tracking-tight text-[#181A1B] mt-1">Categories</h2>
           </div>
-          <a routerLink="/categories" class="btn-pill-glass !text-xs shrink-0">
+          <a routerLink="/categories" class="btn-pill-glass !text-xs shrink-0 whitespace-nowrap">
             <span>All Categories</span>
             <app-icon name="arrow-right" [size]="13"></app-icon>
           </a>
         </div>
 
-        <div class="space-y-8">
+        <div class="space-y-8 sm:space-y-10">
           @for (shelf of categoryShelves(); track shelf.category.id) {
-            <div class="space-y-3.5 min-w-0">
+            <div class="space-y-4 min-w-0">
               <!-- Shelf Header + Slide Controls -->
               <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5 min-w-0">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
                   <span class="w-8 h-8 rounded-xl bg-[#E8E9E7] border border-[#C5C8C7] flex items-center justify-center text-[#181A1B] shrink-0">
                     <app-icon [name]="shelf.category.icon" [size]="15"></app-icon>
                   </span>
@@ -537,12 +551,12 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                   </span>
                 </div>
 
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
                   <button
                     type="button"
                     (click)="slideCategoryTrack(catTrack, -1)"
                     [attr.aria-label]="'Slide ' + shelf.category.name + ' left'"
-                    class="hidden sm:inline-flex w-7 h-7 rounded-full glass-surface items-center justify-center text-[#181A1B] hover:scale-105 transition-transform cursor-pointer"
+                    class="inline-flex w-7 h-7 sm:w-8 sm:h-8 rounded-full glass-surface items-center justify-center text-[#181A1B] hover:scale-105 transition-transform cursor-pointer shrink-0"
                   >
                     <app-icon name="chevron-left" [size]="14"></app-icon>
                   </button>
@@ -550,96 +564,54 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                     type="button"
                     (click)="slideCategoryTrack(catTrack, 1)"
                     [attr.aria-label]="'Slide ' + shelf.category.name + ' right'"
-                    class="hidden sm:inline-flex w-7 h-7 rounded-full glass-surface items-center justify-center text-[#181A1B] hover:scale-105 transition-transform cursor-pointer"
+                    class="inline-flex w-7 h-7 sm:w-8 sm:h-8 rounded-full glass-surface items-center justify-center text-[#181A1B] hover:scale-105 transition-transform cursor-pointer shrink-0"
                   >
                     <app-icon name="chevron-right" [size]="14"></app-icon>
                   </button>
                   <a
                     routerLink="/applications"
                     [queryParams]="{ categoryId: shelf.category.id }"
-                    class="text-[11px] font-mono text-[#454849] hover:text-[#181A1B] hover:underline ml-1"
+                    class="btn-pill-glass !py-1.5 !px-3.5 !text-[11px] shrink-0 whitespace-nowrap"
                   >
-                    View all &rarr;
+                    <span>View All</span>
+                    <app-icon name="arrow-right" [size]="12"></app-icon>
                   </a>
                 </div>
               </div>
 
-              <!-- Sliding App Cards Track with Fluent Cursor Glow + Trailing View All -->
+              <!-- Sliding Mobile-Style App Icon Track (Desktop + Mobile) with Fluent Cursor Glow + Trailing View All -->
               <div
                 #catTrack
                 appSpotlightGroup
-                class="flex overflow-x-auto scroll-smooth snap-x snap-mandatory gap-3.5 sm:gap-4 pb-2 pt-1 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0"
+                class="flex overflow-x-auto snap-x snap-mandatory gap-4 sm:gap-5 pb-2 pt-1 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0"
               >
                 @for (app of shelf.apps; track app.id; let idx = $index) {
-                  <article
-                    [routerLink]="['/applications', app.id]"
-                    (pointerdown)="selectedTransitionAppId.set(app.id)"
-                    (click)="selectedTransitionAppId.set(app.id)"
-                    [style.view-transition-name]="selectedTransitionAppId() === app.id ? 'sb-selected-app' : null"
+                  <app-glass-card
+                    [app]="app"
+                    [iconOnly]="true"
                     [style.--slide-idx]="idx"
-                    appCursorSpotlight
-                    spotlightTone="dark"
-                    class="category-slide-card relative w-[240px] sm:w-[276px] h-[168px] sm:h-[184px] shrink-0 snap-start rounded-2xl sm:rounded-3xl overflow-hidden border border-white/15 bg-[#141619] cursor-pointer group shadow-lg flex flex-col justify-between"
-                  >
-                    @if (app.bannerUrl) {
-                      <img
-                        [src]="app.bannerUrl"
-                        [alt]="app.name"
-                        class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                        loading="lazy"
-                      />
-                    } @else {
-                      <img
-                        [src]="app.logoUrl"
-                        [alt]="app.name"
-                        class="absolute inset-0 w-full h-full object-cover logo-smudge-bg"
-                        loading="lazy"
-                        aria-hidden="true"
-                      />
-                    }
-                    <div class="pointer-events-none absolute inset-x-0 bottom-0 h-[76%] gradual-blur-bottom"></div>
-
-                    <div class="relative z-10 p-3 flex justify-end">
-                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#181A1B]/70 backdrop-blur-md text-[10px] font-mono text-[#F4F4F1] border border-white/15">
-                        <app-icon name="star" [size]="9" [filled]="true"></app-icon>
-                        {{ app.averageRating > 0 ? app.averageRating.toFixed(1) : 'New' }}
-                      </span>
-                    </div>
-
-                    <div class="relative z-10 p-3.5 sm:p-4 flex items-end justify-between gap-2.5 min-w-0">
-                      <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                        <img [src]="app.logoUrl" [alt]="app.name" class="w-10 h-10 rounded-xl bg-[#F4F4F1] p-0.5 object-cover shrink-0 shadow" />
-                        <div class="min-w-0 flex-1">
-                          <h4 class="text-sm font-semibold text-white truncate">{{ app.name }}</h4>
-                          <p class="text-[11px] text-[#D9DADB] truncate">{{ app.shortDescription }}</p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        (click)="$event.stopPropagation(); handleDownload(app)"
-                        class="py-1.5 px-3 rounded-full btn-solid-light text-[11px] font-semibold cursor-pointer shrink-0"
-                      >
-                        Get
-                      </button>
-                    </div>
-                  </article>
+                    class="category-slide-card shrink-0 snap-start"
+                    (downloadRequested)="handleDownload($event)"
+                  ></app-glass-card>
                 }
 
-                <!-- Trailing Per-Category View All Card -->
+                <!-- Trailing Per-Category View All Icon Tile -->
                 <a
                   routerLink="/applications"
                   [queryParams]="{ categoryId: shelf.category.id }"
-                  appCursorSpotlight
                   [style.--slide-idx]="shelf.apps.length"
-                  class="category-slide-card glass-surface relative w-[148px] sm:w-[172px] h-[168px] sm:h-[184px] shrink-0 snap-start rounded-2xl sm:rounded-3xl p-4 flex flex-col items-center justify-center gap-2.5 text-center cursor-pointer group border border-[#C5C8C7]/75"
+                  class="category-slide-card flex flex-col items-start w-[88px] sm:w-[104px] shrink-0 snap-start group cursor-pointer"
                 >
-                  <span class="w-10 h-10 rounded-full bg-[#181A1B] text-[#F4F4F1] flex items-center justify-center group-hover:translate-x-0.5 transition-transform">
-                    <app-icon name="arrow-right" [size]="16"></app-icon>
-                  </span>
-                  <div class="min-w-0 w-full">
-                    <span class="block text-xs font-semibold text-[#181A1B]">View All</span>
-                    <span class="block text-[10.5px] font-mono text-[#454849] truncate mt-0.5">{{ shelf.category.name }}</span>
+                  <div
+                    appCursorSpotlight
+                    class="w-[88px] h-[88px] sm:w-[104px] sm:h-[104px] rounded-[22px] sm:rounded-[24px] glass-surface border border-[#C5C8C7]/75 flex items-center justify-center transition-transform duration-300 group-hover:-translate-y-0.5 group-active:scale-95"
+                  >
+                    <span class="w-9 h-9 rounded-full bg-[#181A1B] text-[#F4F4F1] flex items-center justify-center group-hover:translate-x-0.5 transition-transform">
+                      <app-icon name="arrow-right" [size]="15"></app-icon>
+                    </span>
                   </div>
+                  <span class="mt-2 text-[11px] sm:text-xs leading-[1.3] font-semibold text-[#181A1B] w-full whitespace-nowrap">View All</span>
+                  <span class="mt-0.5 text-[10px] sm:text-[11px] font-mono text-[#454849] truncate w-full">{{ shelf.category.name }}</span>
                 </a>
               </div>
             </div>
@@ -648,7 +620,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
 
         <!-- Final View All CTA after all Categories -->
         <div class="pt-2 flex justify-center sm:justify-end">
-          <a routerLink="/applications" appMagnetic class="btn-pill-primary !py-2.5 !px-6 !text-xs">
+          <a routerLink="/applications" appMagnetic class="btn-pill-primary !py-2.5 !px-6 !text-xs shrink-0 whitespace-nowrap">
             <span>View All Applications</span>
             <app-icon name="arrow-right" [size]="14"></app-icon>
           </a>
@@ -659,11 +631,14 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
       <section appScrollReveal class="space-y-12">
         <div>
           <div class="flex items-end justify-between gap-4 border-t border-[#181A1B]/20 pt-5 mb-6">
-            <div>
+            <div class="min-w-0 flex-1">
               <span class="text-[10px] font-mono uppercase tracking-[0.22em] text-[#454849]">Editor Picks</span>
               <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-[#181A1B] mt-1">Recommended Software</h2>
             </div>
-            <a routerLink="/applications" [queryParams]="{ collection: 'recommended' }" class="btn-pill-glass !text-xs">View All</a>
+            <a routerLink="/applications" [queryParams]="{ collection: 'recommended' }" class="btn-pill-glass !text-xs shrink-0 whitespace-nowrap">
+              <span>View All</span>
+              <app-icon name="arrow-right" [size]="12"></app-icon>
+            </a>
           </div>
           <div appSpotlightGroup class="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-6 md:overflow-visible">
             @for (app of recommendedApps(); track app.id) {
@@ -676,11 +651,14 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
 
         <div>
           <div class="flex items-end justify-between gap-4 border-t border-[#181A1B]/20 pt-5 mb-6">
-            <div>
+            <div class="min-w-0 flex-1">
               <span class="text-[10px] font-mono uppercase tracking-[0.22em] text-[#454849]">Recent &amp; Highest Rated</span>
               <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-[#181A1B] mt-1">New &amp; Top Rated</h2>
             </div>
-            <a routerLink="/applications" [queryParams]="{ sortBy: 'rating' }" class="btn-pill-glass !text-xs">Explore Directory</a>
+            <a routerLink="/applications" [queryParams]="{ sortBy: 'rating' }" class="btn-pill-glass !text-xs shrink-0 whitespace-nowrap">
+              <span>View All</span>
+              <app-icon name="arrow-right" [size]="12"></app-icon>
+            </a>
           </div>
           <div appSpotlightGroup class="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-6 md:overflow-visible">
             @for (app of topRatedApps(); track app.id) {
@@ -760,13 +738,29 @@ export class HomeComponent implements OnInit, OnDestroy {
     return Array.from(map.values());
   });
   readonly carouselSlides = computed<ApplicationSummary[]>(() => this.carouselPool().slice(0, 5));
-  readonly activeSlideIndex = signal(0);
-  readonly carouselPaused = signal(false);
-  readonly activeCarouselSlide = computed<ApplicationSummary | null>(() => {
+  readonly extendedCarouselSlides = computed<ApplicationSummary[]>(() => {
     const slides = this.carouselSlides();
-    if (!slides.length) return null;
-    return slides[this.activeSlideIndex() % slides.length];
+    if (slides.length <= 1) return slides;
+    return [slides[slides.length - 1], ...slides, slides[0]];
   });
+  readonly carouselTrackIndex = signal(1);
+  readonly carouselTransitionOn = signal(true);
+  readonly effectiveCarouselTrackIndex = computed<number>(() => {
+    const slides = this.carouselSlides();
+    if (slides.length <= 1) return 0;
+    const idx = this.carouselTrackIndex();
+    return Math.max(0, Math.min(slides.length + 1, idx));
+  });
+  readonly activeSlideIndex = computed<number>(() => {
+    const slides = this.carouselSlides();
+    const n = slides.length;
+    if (n <= 1) return 0;
+    const idx = this.carouselTrackIndex();
+    if (idx <= 0) return n - 1;
+    if (idx >= n + 1) return 0;
+    return idx - 1;
+  });
+  readonly carouselPaused = signal(false);
   readonly sideTopApp = computed<ApplicationSummary | null>(() => {
     const pool = this.carouselPool();
     if (pool.length <= 1) return null;
@@ -781,7 +775,17 @@ export class HomeComponent implements OnInit, OnDestroy {
   });
   readonly selectedTransitionAppId = signal<number | null>(null);
   private carouselTimer?: ReturnType<typeof setInterval>;
+  private carouselSnapTimer?: ReturnType<typeof setTimeout>;
+  private categoryScrollRafs = new WeakMap<HTMLElement, number>();
   private touchStartX = 0;
+
+  @ViewChild('carouselTrack') carouselTrack?: ElementRef<HTMLElement>;
+
+  isPrimarySlideSlot(extendedIndex: number): boolean {
+    const n = this.carouselSlides().length;
+    if (n <= 1) return extendedIndex === 0;
+    return extendedIndex >= 1 && extendedIndex <= n;
+  }
 
   featuredBentoClass(total: number, index: number): string {
     if (total === 1) return 'md:col-span-12 h-80';
@@ -857,6 +861,7 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.carouselTimer) clearInterval(this.carouselTimer);
+    if (this.carouselSnapTimer) clearTimeout(this.carouselSnapTimer);
   }
 
   private startCarouselAutoplay(): void {
@@ -867,27 +872,88 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.carouselTimer = setInterval(() => {
       const len = this.carouselSlides().length;
       if (len > 1 && !this.carouselPaused()) {
-        this.activeSlideIndex.update((i) => (i + 1) % len);
+        this.advanceCarouselBy(1);
       }
     }, 5500);
   }
 
+  private snapFromSentinelIfNeeded(): void {
+    const n = this.carouselSlides().length;
+    if (n < 2) return;
+    const cur = this.carouselTrackIndex();
+    if (cur >= n + 1 || cur <= 0) {
+      this.carouselTransitionOn.set(false);
+      this.carouselTrackIndex.set(cur <= 0 ? n : 1);
+      void this.carouselTrack?.nativeElement.offsetWidth;
+    }
+  }
+
+  private scheduleWrapSnap(): void {
+    if (this.carouselSnapTimer) clearTimeout(this.carouselSnapTimer);
+    this.carouselSnapTimer = setTimeout(() => this.snapFromSentinelIfNeeded(), 620);
+  }
+
+  private advanceCarouselBy(delta: -1 | 1): void {
+    const n = this.carouselSlides().length;
+    if (n < 2) return;
+    if (this.carouselSnapTimer) clearTimeout(this.carouselSnapTimer);
+
+    const cur = this.carouselTrackIndex();
+    if (cur >= n + 1 || cur <= 0) {
+      const resetIdx = cur <= 0 ? n : 1;
+      this.carouselTransitionOn.set(false);
+      this.carouselTrackIndex.set(resetIdx);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          this.carouselTransitionOn.set(true);
+          this.carouselTrackIndex.set(resetIdx + delta);
+          this.scheduleWrapSnap();
+        });
+      });
+      return;
+    }
+
+    const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      this.carouselTransitionOn.set(false);
+      const nextZeroBased = ((cur - 1 + delta) % n + n) % n;
+      this.carouselTrackIndex.set(nextZeroBased + 1);
+      return;
+    }
+
+    this.carouselTransitionOn.set(true);
+    this.carouselTrackIndex.set(cur + delta);
+    this.scheduleWrapSnap();
+  }
+
+  onCarouselTrackTransitionEnd(event: TransitionEvent): void {
+    if (event.target !== this.carouselTrack?.nativeElement || event.propertyName !== 'transform') {
+      return;
+    }
+    if (this.carouselSnapTimer) {
+      clearTimeout(this.carouselSnapTimer);
+      this.carouselSnapTimer = undefined;
+    }
+    this.snapFromSentinelIfNeeded();
+  }
+
   nextSlide(): void {
-    const len = this.carouselSlides().length;
-    if (len < 2) return;
-    this.activeSlideIndex.update((i) => (i + 1) % len);
+    this.advanceCarouselBy(1);
     this.startCarouselAutoplay();
   }
 
   prevSlide(): void {
-    const len = this.carouselSlides().length;
-    if (len < 2) return;
-    this.activeSlideIndex.update((i) => (i - 1 + len) % len);
+    this.advanceCarouselBy(-1);
     this.startCarouselAutoplay();
   }
 
   goToSlide(idx: number): void {
-    this.activeSlideIndex.set(idx);
+    const n = this.carouselSlides().length;
+    if (n < 2) return;
+    this.snapFromSentinelIfNeeded();
+    const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.carouselTransitionOn.set(!reducedMotion);
+    this.carouselTrackIndex.set(Math.max(0, Math.min(n - 1, idx)) + 1);
     this.startCarouselAutoplay();
   }
 
@@ -905,8 +971,43 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   slideCategoryTrack(container: HTMLElement, direction: -1 | 1): void {
-    const distance = Math.max(240, Math.round(container.clientWidth * 0.72));
-    container.scrollBy({ left: direction * distance, behavior: 'smooth' });
+    const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+    if (maxScroll <= 0) return;
+
+    const existingRaf = this.categoryScrollRafs.get(container);
+    if (existingRaf) cancelAnimationFrame(existingRaf);
+
+    const distance = Math.max(220, Math.round(container.clientWidth * 0.72));
+    const current = container.scrollLeft;
+    let target = current + direction * distance;
+    if (direction > 0 && current >= maxScroll - 8) target = 0;
+    else if (direction < 0 && current <= 8) target = maxScroll;
+    else target = Math.max(0, Math.min(maxScroll, target));
+
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      container.scrollLeft = target;
+      return;
+    }
+
+    const start = current;
+    const delta = target - start;
+    const duration = 420;
+    const startTime = performance.now();
+    const prevSnap = container.style.scrollSnapType;
+    container.style.scrollSnapType = 'none';
+
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      container.scrollLeft = start + delta * eased;
+      if (t < 1) {
+        this.categoryScrollRafs.set(container, requestAnimationFrame(step));
+      } else {
+        container.style.scrollSnapType = prevSnap;
+        this.categoryScrollRafs.delete(container);
+      }
+    };
+    this.categoryScrollRafs.set(container, requestAnimationFrame(step));
   }
 
   @HostListener('document:click', ['$event'])

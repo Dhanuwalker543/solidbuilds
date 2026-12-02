@@ -10,32 +10,45 @@ import { AppIconComponent } from './app-icon.component';
   standalone: true,
   imports: [RouterLink, CompactNumberPipe, AppIconComponent, CursorSpotlightDirective],
   template: `
-    <!-- Mobile View (< md): Compact Icon + Title + Rating Tile matching mobile store reference -->
+    <!-- Icon Tile View (Mobile by default, or all viewports when iconOnly=true) -->
     <a
       [routerLink]="['/applications', app.id]"
       (pointerdown)="selectedTransition.set(true)"
       (click)="selectedTransition.set(true)"
       [style.view-transition-name]="selectedTransition() ? 'sb-selected-app' : null"
-      [class]="mobileFluid
-        ? 'flex md:hidden flex-col items-start w-full min-w-0 group'
-        : 'flex md:hidden flex-col items-start w-[88px] shrink-0 snap-start group'"
+      [class]="iconOnly
+        ? 'flex flex-col items-start w-[88px] sm:w-[104px] shrink-0 snap-start group cursor-pointer'
+        : mobileFluid
+          ? 'flex md:hidden flex-col items-start w-full min-w-0 group'
+          : 'flex md:hidden flex-col items-start w-[88px] shrink-0 snap-start group'"
     >
       <div
-        [class]="mobileFluid
-          ? 'w-full aspect-square max-w-[92px] rounded-[20px] p-1 bg-white/85 border border-[#C5C8C7]/75 shadow-sm overflow-hidden transition-transform duration-200 group-active:scale-95'
-          : 'w-[80px] h-[80px] rounded-[20px] p-1 bg-white/85 border border-[#C5C8C7]/75 shadow-sm overflow-hidden transition-transform duration-200 group-active:scale-95'"
+        appCursorSpotlight
+        [class]="iconOnly
+          ? 'w-[88px] h-[88px] sm:w-[104px] sm:h-[104px] rounded-[22px] sm:rounded-[24px] p-1 sm:p-1.5 bg-white/85 border border-[#C5C8C7]/75 shadow-sm overflow-hidden transition-transform duration-300 group-hover:-translate-y-0.5 group-active:scale-95'
+          : mobileFluid
+            ? 'w-full aspect-square max-w-[92px] rounded-[20px] p-1 bg-white/85 border border-[#C5C8C7]/75 shadow-sm overflow-hidden transition-transform duration-200 group-active:scale-95'
+            : 'w-[80px] h-[80px] rounded-[20px] p-1 bg-white/85 border border-[#C5C8C7]/75 shadow-sm overflow-hidden transition-transform duration-200 group-active:scale-95'"
       >
         <img
           [src]="app.logoUrl"
           [alt]="app.name"
-          class="w-full h-full object-cover rounded-[16px] bg-[#E8E9E7]"
+          [class]="iconOnly ? 'w-full h-full object-cover rounded-[17px] sm:rounded-[18px] bg-[#E8E9E7]' : 'w-full h-full object-cover rounded-[16px] bg-[#E8E9E7]'"
           loading="lazy"
         />
       </div>
-      <h3 class="mt-2 text-[11px] leading-[1.28] font-medium text-[#181A1B] line-clamp-2 break-words w-full">
+      <h3
+        [class]="iconOnly
+          ? 'mt-2 text-[11px] sm:text-xs leading-[1.3] font-medium text-[#181A1B] line-clamp-2 break-words w-full'
+          : 'mt-2 text-[11px] leading-[1.28] font-medium text-[#181A1B] line-clamp-2 break-words w-full'"
+      >
         {{ app.name }}
       </h3>
-      <div class="mt-0.5 inline-flex items-center gap-0.5 text-[10px] font-mono text-[#454849]">
+      <div
+        [class]="iconOnly
+          ? 'mt-0.5 inline-flex items-center gap-0.5 text-[10px] sm:text-[11px] font-mono text-[#454849]'
+          : 'mt-0.5 inline-flex items-center gap-0.5 text-[10px] font-mono text-[#454849]'"
+      >
         <span>{{ app.averageRating > 0 ? app.averageRating.toFixed(1) : 'New' }}</span>
         @if (app.averageRating > 0) {
           <app-icon name="star" [size]="9" [filled]="true" customClass="text-[#252728]"></app-icon>
@@ -44,14 +57,15 @@ import { AppIconComponent } from './app-icon.component';
     </a>
 
     <!-- Desktop / Tablet View (md+): Visual Artwork Glass Card -->
-    <article
-      [routerLink]="['/applications', app.id]"
-      (pointerdown)="selectedTransition.set(true)"
-      (click)="selectedTransition.set(true)"
-      [style.view-transition-name]="selectedTransition() ? 'sb-selected-app' : null"
-      appCursorSpotlight
-      class="hidden md:flex glass-card flex-col justify-between h-full group relative overflow-hidden cursor-pointer"
-    >
+    @if (!iconOnly) {
+      <article
+        [routerLink]="['/applications', app.id]"
+        (pointerdown)="selectedTransition.set(true)"
+        (click)="selectedTransition.set(true)"
+        [style.view-transition-name]="selectedTransition() ? 'sb-selected-app' : null"
+        appCursorSpotlight
+        class="hidden md:flex glass-card flex-col justify-between h-full group relative overflow-hidden cursor-pointer"
+      >
       <!-- Top Gradual Blur Banner OR Diffused Logo Colour Smudge -->
       <div class="relative h-28 w-full bg-[#181A1B] border-b border-[#D9DADB]/70 overflow-hidden shrink-0">
         @if (app.bannerUrl) {
@@ -119,12 +133,14 @@ import { AppIconComponent } from './app-icon.component';
           </button>
         </div>
       </div>
-    </article>
+      </article>
+    }
   `,
 })
 export class GlassAppCardComponent {
   @Input({ required: true }) app!: ApplicationSummary;
   @Input() mobileFluid = false;
+  @Input() iconOnly = false;
   @Output() downloadRequested = new EventEmitter<ApplicationSummary>();
 
   readonly downloading = signal(false);
