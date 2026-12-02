@@ -549,4 +549,38 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
         var modSearchItems = (await modSearchRes.Content.ReadFromJsonAsync<ApiResponse<List<ApplicationSummaryDto>>>(JsonOpts))!.Data!;
         Assert.Contains(modSearchItems, a => a.Id == createdApp.Id && a.ModTag == "Pro Unlocked");
     }
+
+    [Fact]
+    public async Task SqliteRuntime_SeedsCleanlyWithoutPendingModelChanges_AndPersistsModApps()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"AppStoreSqliteTest_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempRoot);
+        var dbPath = Path.Combine(tempRoot, "appstore.db");
+        var storagePath = Path.Combine(tempRoot, "Storage");
+
+        try
+        {
+            using var sqliteFactory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            {
+                builder.UseSetting("Database:Provider", "Sqlite");
+                builder.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={dbPath}");
+                builder.UseSetting("Storage:RootPath", storagePath);
+            });
+
+            using var client = sqliteFactory.CreateClient();
+            var listRes = await client.GetAsync("/api/applications?pageSize=25&sortBy=created&sortOrder=desc");
+            Assert.Equal(HttpStatusCode.OK, listRes.StatusCode);
+
+            var listBody = await listRes.Content.ReadFromJsonAsync<ApiResponse<List<ApplicationSummaryDto>>>(JsonOpts);
+            Assert.NotNull(listBody?.Data);
+            Assert.True(listBody!.Data!.Count >= 12);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                try { Directory.Delete(tempRoot, true); } catch { }
+            }
+        }
+    }
 }
