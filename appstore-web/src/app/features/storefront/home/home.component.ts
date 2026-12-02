@@ -161,11 +161,11 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                   }
 
                   <!-- Progressive Left Gradual Blur (Zero Vignette) -->
-                  <div class="pointer-events-none absolute inset-y-0 left-0 w-[90%] sm:w-[70%] gradual-blur-left"></div>
+                  <div class="pointer-events-none absolute inset-y-0 left-0 w-[94%] sm:w-[76%] gradual-blur-left"></div>
                   <div class="pointer-events-none absolute inset-x-0 bottom-0 h-28 sm:hidden gradual-blur-bottom"></div>
 
                   <!-- Caption Block (Left Zone) -->
-                  <div class="relative z-10 h-full p-5 sm:p-8 lg:p-10 flex flex-col justify-between max-w-full sm:max-w-[66%] min-w-0">
+                  <div class="relative z-10 h-full p-5 sm:p-8 lg:p-10 flex flex-col justify-between max-w-full sm:max-w-[56%] min-w-0">
                     <div class="flex flex-wrap items-center gap-2 min-w-0">
                       <span class="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[10px] font-mono uppercase tracking-[0.16em] text-[#F4F4F1] truncate max-w-[200px] sm:max-w-none">
                         {{ slide.categoryName }} &middot; v{{ slide.currentVersion }}
@@ -277,9 +277,9 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                       aria-hidden="true"
                     />
                   }
-                  <div class="pointer-events-none absolute inset-y-0 left-0 w-[82%] gradual-blur-left"></div>
+                  <div class="pointer-events-none absolute inset-y-0 left-0 w-[88%] gradual-blur-left"></div>
 
-                  <div class="relative z-10 p-4 sm:p-5 h-full flex flex-col justify-between max-w-[78%] min-w-0">
+                  <div class="relative z-10 p-4 sm:p-5 h-full flex flex-col justify-between max-w-[70%] min-w-0">
                     <div class="flex items-center gap-2.5 min-w-0">
                       <img [src]="topApp.logoUrl" [alt]="topApp.name" class="w-9 h-9 rounded-xl bg-[#F4F4F1] p-0.5 object-cover shrink-0 shadow" />
                       <span class="text-[9.5px] font-mono uppercase tracking-[0.16em] text-[#D9DADB] truncate">{{ topApp.categoryName }}</span>
