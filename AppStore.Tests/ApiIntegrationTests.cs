@@ -567,13 +567,33 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
                 builder.UseSetting("Storage:RootPath", storagePath);
             });
 
-            using var client = sqliteFactory.CreateClient();
-            var listRes = await client.GetAsync("/api/applications?pageSize=25&sortBy=created&sortOrder=desc");
-            Assert.Equal(HttpStatusCode.OK, listRes.StatusCode);
+            using (var client = sqliteFactory.CreateClient())
+            {
+                var listRes = await client.GetAsync("/api/applications?pageSize=25&sortBy=created&sortOrder=desc");
+                Assert.Equal(HttpStatusCode.OK, listRes.StatusCode);
 
-            var listBody = await listRes.Content.ReadFromJsonAsync<ApiResponse<List<ApplicationSummaryDto>>>(JsonOpts);
-            Assert.NotNull(listBody?.Data);
-            Assert.True(listBody!.Data!.Count >= 12);
+                var listBody = await listRes.Content.ReadFromJsonAsync<ApiResponse<List<ApplicationSummaryDto>>>(JsonOpts);
+                Assert.NotNull(listBody?.Data);
+                Assert.True(listBody!.Data!.Count >= 12);
+            }
+
+            // Simulate container restart with wiped ephemeral storage against pre-seeded DB
+            if (Directory.Exists(storagePath))
+                Directory.Delete(storagePath, true);
+
+            using var restartedFactory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            {
+                builder.UseSetting("Database:Provider", "Sqlite");
+                builder.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={dbPath}");
+                builder.UseSetting("Storage:RootPath", storagePath);
+            });
+
+            using var restartedClient = restartedFactory.CreateClient();
+            Assert.Equal(HttpStatusCode.OK, (await restartedClient.GetAsync("/storage/Media/logos/monolith-notes-logo.svg")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await restartedClient.GetAsync("/storage/Media/banners/monolith-notes-banner.svg")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await restartedClient.GetAsync("/storage/Media/categories/productivity.svg")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await restartedClient.GetAsync("/storage/Media/avatars/admin-avatar.svg")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await restartedClient.GetAsync("/api/applications/1/file")).StatusCode);
         }
         finally
         {

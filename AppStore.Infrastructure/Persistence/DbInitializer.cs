@@ -1151,6 +1151,7 @@ public static class DbInitializer
             await db.SaveChangesAsync();
 
         await EnsureSecuritySeedAsync(db);
+        await EnsureSampleStorageAssetsAsync(db, storageRoot);
 
         if (!string.IsNullOrWhiteSpace(storageRoot))
         {
@@ -1165,6 +1166,102 @@ public static class DbInitializer
                         .Replace("Verified binary architecture · SolidBuilds Marketplace", "Verified Release · SolidBuilds Marketplace");
                     if (!string.Equals(content, updated, StringComparison.Ordinal))
                         File.WriteAllText(svgPath, updated, Encoding.UTF8);
+                }
+            }
+        }
+    }
+
+    private static async Task EnsureSampleStorageAssetsAsync(AppStoreDbContext db, string storageRoot)
+    {
+        if (string.IsNullOrWhiteSpace(storageRoot))
+            return;
+
+        EnsureSvgIfMissing(storageRoot, "avatars", "admin-avatar.svg", () => CreateMonogramSvg("SB", "#252728", "#F4F4F1"));
+        EnsureSvgIfMissing(storageRoot, "avatars", "alex-avatar.svg", () => CreateMonogramSvg("AM", "#454849", "#F4F4F1"));
+        EnsureSvgIfMissing(storageRoot, "avatars", "rohan-avatar.svg", () => CreateMonogramSvg("RK", "#454849", "#E8E9E7"));
+        EnsureSvgIfMissing(storageRoot, "coffee", "default-upi-qr-notice.svg", () => CreateMonogramSvg("UPI", "#252728", "#F4F4F1"));
+
+        var sampleUsers = await db.Users
+            .Where(u => u.IsSampleData && u.ProfilePictureUrl != null && u.ProfilePictureUrl.StartsWith("/storage/Media/avatars/") && u.ProfilePictureUrl.EndsWith(".svg"))
+            .ToListAsync();
+        foreach (var user in sampleUsers)
+        {
+            var fileName = Path.GetFileName(user.ProfilePictureUrl!);
+            var initials = string.Concat(user.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(s => char.ToUpperInvariant(s[0])));
+            if (string.IsNullOrEmpty(initials)) initials = "SB";
+            EnsureSvgIfMissing(storageRoot, "avatars", fileName, () => CreateMonogramSvg(initials, "#454849", "#F4F4F1"));
+        }
+
+        var sampleCategories = await db.ApplicationCategories
+            .Where(c => c.IsSampleData && c.ImageUrl != null && c.ImageUrl.StartsWith("/storage/Media/categories/") && c.ImageUrl.EndsWith(".svg"))
+            .OrderBy(c => c.DisplayOrder)
+            .ToListAsync();
+        foreach (var cat in sampleCategories)
+        {
+            var fileName = Path.GetFileName(cat.ImageUrl!);
+            EnsureSvgIfMissing(storageRoot, "categories", fileName, () => CreateCategoryArtSvg(cat.Name, cat.DisplayOrder));
+        }
+
+        var sampleApps = await db.Applications
+            .Include(a => a.Category)
+            .Include(a => a.Screenshots)
+            .Include(a => a.Files)
+            .Where(a => a.IsSampleData)
+            .OrderBy(a => a.Id)
+            .ToListAsync();
+
+        for (var i = 0; i < sampleApps.Count; i++)
+        {
+            var app = sampleApps[i];
+            var code = string.Concat(app.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+            if (string.IsNullOrEmpty(code)) code = "SB";
+
+            if (!string.IsNullOrWhiteSpace(app.LogoUrl) &&
+                app.LogoUrl.StartsWith("/storage/Media/logos/", StringComparison.OrdinalIgnoreCase) &&
+                app.LogoUrl.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                var logoFile = Path.GetFileName(app.LogoUrl);
+                var idx = i;
+                EnsureSvgIfMissing(storageRoot, "logos", logoFile, () => CreateAppLogoSvg(code, app.Name, idx));
+            }
+
+            if (!string.IsNullOrWhiteSpace(app.BannerUrl) &&
+                app.BannerUrl.StartsWith("/storage/Media/banners/", StringComparison.OrdinalIgnoreCase) &&
+                app.BannerUrl.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                var bannerFile = Path.GetFileName(app.BannerUrl);
+                var catName = app.Category?.Name ?? "Utilities";
+                EnsureSvgIfMissing(storageRoot, "banners", bannerFile, () => CreateAppBannerSvg(app.Name, catName, app.CurrentVersion));
+            }
+
+            var variant = 0;
+            foreach (var shot in app.Screenshots.OrderBy(s => s.DisplayOrder).ThenBy(s => s.Id))
+            {
+                variant++;
+                if (shot.ImageUrl.StartsWith("/storage/Media/screenshots/", StringComparison.OrdinalIgnoreCase) &&
+                    shot.ImageUrl.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+                {
+                    var shotFile = Path.GetFileName(shot.ImageUrl);
+                    var v = variant;
+                    var viewTitle = v == 1 ? "Workspace Canvas" : "Inspector & Telemetry";
+                    EnsureSvgIfMissing(storageRoot, "screenshots", shotFile, () => CreateScreenshotSvg(app.Name, viewTitle, app.CurrentVersion, v));
+                }
+            }
+
+            foreach (var file in app.Files)
+            {
+                if (file.RelativePath.StartsWith("Applications/", StringComparison.OrdinalIgnoreCase) &&
+                    file.RelativePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    var safeRelative = file.RelativePath.Replace('/', Path.DirectorySeparatorChar);
+                    var fullPath = Path.Combine(storageRoot, safeRelative);
+                    if (!File.Exists(fullPath))
+                    {
+                        var dir = Path.GetDirectoryName(fullPath);
+                        if (!string.IsNullOrWhiteSpace(dir))
+                            Directory.CreateDirectory(dir);
+                        WriteSampleZipArchive(fullPath, app.Slug, app.Name, app.CurrentVersion);
+                    }
                 }
             }
         }
@@ -1447,9 +1544,18 @@ public static class DbInitializer
 
     private static string SaveSvgMedia(string storageRoot, string folder, string fileName, string svgContent)
     {
-        var path = Path.Combine(storageRoot, "Media", folder, fileName);
+        var dir = Path.Combine(storageRoot, "Media", folder);
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, fileName);
         File.WriteAllText(path, svgContent, Encoding.UTF8);
         return $"/storage/Media/{folder}/{fileName}";
+    }
+
+    private static void EnsureSvgIfMissing(string storageRoot, string folder, string fileName, Func<string> svgFactory)
+    {
+        var path = Path.Combine(storageRoot, "Media", folder, fileName);
+        if (!File.Exists(path))
+            SaveSvgMedia(storageRoot, folder, fileName, svgFactory());
     }
 
     private static (string RelativePath, string StoredFileName, long SizeBytes, string Sha256Hash) CreateSampleZipPackage(
@@ -1458,31 +1564,33 @@ public static class DbInitializer
         var fileName = $"{slug}-{version}.zip";
         var relPath = $"Applications/{fileName}";
         var fullPath = Path.Combine(storageRoot, "Applications", fileName);
-
-        using (var fs = new FileStream(fullPath, FileMode.Create, FileAccess.Write))
-        using (var archive = new ZipArchive(fs, ZipArchiveMode.Create))
-        {
-            var manifest = archive.CreateEntry("MANIFEST.txt");
-            using (var writer = new StreamWriter(manifest.Open()))
-            {
-                writer.WriteLine($"Application: {appName}");
-                writer.WriteLine($"Version: {version}");
-                writer.WriteLine($"Package Slug: {slug}");
-                writer.WriteLine($"Built At: {DateTime.UtcNow:O}");
-                writer.WriteLine("Integrity: Verified SolidBuilds Distribution Archive");
-            }
-            var readme = archive.CreateEntry("README.md");
-            using (var writer = new StreamWriter(readme.Open()))
-            {
-                writer.WriteLine($"# {appName} ({version})");
-                writer.WriteLine("Thank you for downloading from SolidBuilds.");
-            }
-        }
+        WriteSampleZipArchive(fullPath, slug, appName, version);
 
         var bytes = new FileInfo(fullPath).Length;
         using var readStream = File.OpenRead(fullPath);
         var hash = Convert.ToHexString(SHA256.HashData(readStream)).ToLowerInvariant();
         return (relPath, fileName, bytes, hash);
+    }
+
+    private static void WriteSampleZipArchive(string fullPath, string slug, string appName, string version)
+    {
+        using var fs = new FileStream(fullPath, FileMode.Create, FileAccess.Write);
+        using var archive = new ZipArchive(fs, ZipArchiveMode.Create);
+        var manifest = archive.CreateEntry("MANIFEST.txt");
+        using (var writer = new StreamWriter(manifest.Open()))
+        {
+            writer.WriteLine($"Application: {appName}");
+            writer.WriteLine($"Version: {version}");
+            writer.WriteLine($"Package Slug: {slug}");
+            writer.WriteLine($"Built At: {DateTime.UtcNow:O}");
+            writer.WriteLine("Integrity: Verified SolidBuilds Distribution Archive");
+        }
+        var readme = archive.CreateEntry("README.md");
+        using (var writer = new StreamWriter(readme.Open()))
+        {
+            writer.WriteLine($"# {appName} ({version})");
+            writer.WriteLine("Thank you for downloading from SolidBuilds.");
+        }
     }
 
     private static string CreateMonogramSvg(string initials, string bg, string fg) => $@"<svg xmlns=""http://www.w3.org/2000/svg"" width=""160"" height=""160"" viewBox=""0 0 160 160"">
