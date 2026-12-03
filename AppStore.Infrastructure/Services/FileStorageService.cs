@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text;
 using AppStore.Application.Exceptions;
 using AppStore.Application.Interfaces;
 using AppStore.Domain.Entities;
@@ -29,6 +30,9 @@ public class FileStorageService : IFileStorageService
 
     private const long MaxAppSizeBytes = 250L * 1024 * 1024; // 250 MB
     private const long MaxDbAssetBytes = 100L * 1024 * 1024; // 100 MB persisted in DB
+    private const int ChunkSizeBytes = 4 * 1024 * 1024; // 4 MB chunks keep RAM & Postgres TXs small
+    private const string ChunkManifestPrefix = "CHUNKED_V1:";
+    private const string ChunkKeySeparator = "::part=";
     private const long MaxImageSizeBytes = 10L * 1024 * 1024; // 10 MB
 
     private readonly string _storageRoot;
@@ -102,8 +106,8 @@ public class FileStorageService : IFileStorageService
         var storageKey = relativePath.Replace('\\', '/');
         if (totalBytes <= MaxDbAssetBytes)
         {
-            var data = await File.ReadAllBytesAsync(fullPath, ct);
-            await PersistAssetToDbAsync(storageKey, string.IsNullOrWhiteSpace(contentType) ? InferContentType(safeName) : contentType, data, ct);
+            var resolvedType = string.IsNullOrWhiteSpace(contentType) ? InferContentType(safeName) : contentType;
+            await PersistFileAssetToDbAsync(storageKey, resolvedType, fullPath, totalBytes, ct);
         }
         return (storageKey, safeName, totalBytes, hash);
     }
@@ -145,7 +149,7 @@ public class FileStorageService : IFileStorageService
         }
 
         var storageKey = $"Media/{cleanFolder}/{safeName}";
-        await PersistAssetToDbAsync(storageKey, InferContentType(safeName), await File.ReadAllBytesAsync(fullPath, ct), ct);
+        await PersistFileAssetToDbAsync(storageKey, InferContentType(safeName), fullPath, total, ct);
         return $"/storage/{storageKey}";
     }
 
@@ -156,11 +160,22 @@ public class FileStorageService : IFileStorageService
 
         try
         {
-            using var ms = new MemoryStream();
-            await apkStream.CopyToAsync(ms, ct);
-            ms.Position = 0;
+            Stream zipSource = apkStream;
+            MemoryStream? bufferedStream = null;
+            if (!apkStream.CanSeek)
+            {
+                bufferedStream = new MemoryStream();
+                await apkStream.CopyToAsync(bufferedStream, ct);
+                bufferedStream.Position = 0;
+                zipSource = bufferedStream;
+            }
+            else
+            {
+                apkStream.Position = 0;
+            }
 
-            using var zip = new ZipArchive(ms, ZipArchiveMode.Read, leaveOpen: false);
+            using var _ = bufferedStream;
+            using var zip = new ZipArchive(zipSource, ZipArchiveMode.Read, leaveOpen: bufferedStream is null);
             var candidates = zip.Entries
                 .Where(e =>
                 {
@@ -263,7 +278,7 @@ public class FileStorageService : IFileStorageService
         }
 
         var storageKey = $"Support/{safeName}";
-        await PersistAssetToDbAsync(storageKey, InferContentType(safeName), await File.ReadAllBytesAsync(fullPath, ct), ct);
+        await PersistFileAssetToDbAsync(storageKey, InferContentType(safeName), fullPath, total, ct);
         return $"/storage/{storageKey}";
     }
 
@@ -300,6 +315,16 @@ public class FileStorageService : IFileStorageService
         if (asset is null || asset.Data.Length == 0)
             return null;
 
+        var finalContentType = string.IsNullOrWhiteSpace(contentType) ? asset.ContentType : contentType;
+
+        if (TryParseChunkManifest(asset, out var chunkCount))
+        {
+            var rehydrated = await RehydrateChunkedAssetAsync(db, dbKey, chunkCount, fullPath);
+            if (rehydrated is null)
+                return null;
+            return (rehydrated, finalContentType, resolvedFileName);
+        }
+
         try
         {
             var dir = Path.GetDirectoryName(fullPath);
@@ -311,9 +336,7 @@ public class FileStorageService : IFileStorageService
             // Ephemeral disk may be read-only or racing across workers; serve from DB bytes directly
         }
 
-        return (new MemoryStream(asset.Data, writable: false),
-            string.IsNullOrWhiteSpace(contentType) ? asset.ContentType : contentType,
-            resolvedFileName);
+        return (new MemoryStream(asset.Data, writable: false), finalContentType, resolvedFileName);
     }
 
     public void DeleteStoredFileIfExists(string? relativePath)
@@ -334,10 +357,14 @@ public class FileStorageService : IFileStorageService
                     var db = scope.ServiceProvider.GetService<AppStoreDbContext>();
                     if (db is not null)
                     {
-                        var asset = db.StoredAssets.FirstOrDefault(x => x.StoragePath == dbKey);
-                        if (asset is not null)
+                        var partPrefix = $"{dbKey}{ChunkKeySeparator}";
+                        var matchingIds = db.StoredAssets.AsNoTracking()
+                            .Where(x => x.StoragePath == dbKey || x.StoragePath.StartsWith(partPrefix))
+                            .Select(x => x.Id)
+                            .ToList();
+                        if (matchingIds.Count > 0)
                         {
-                            db.StoredAssets.Remove(asset);
+                            db.StoredAssets.RemoveRange(matchingIds.Select(id => new StoredAsset { Id = id }));
                             db.SaveChanges();
                         }
                     }
@@ -358,27 +385,199 @@ public class FileStorageService : IFileStorageService
         var db = scope.ServiceProvider.GetService<AppStoreDbContext>();
         if (db is null) return;
 
-        var existing = await db.StoredAssets.FirstOrDefaultAsync(x => x.StoragePath == storageKey, ct);
-        if (existing is not null)
+        await RemoveAssetChunksAsync(db, storageKey, fromIndexInclusive: 0, ct);
+        await UpsertStoredAssetRowAsync(db, storageKey, contentType, data.LongLength, data, ct);
+    }
+
+    private async Task PersistFileAssetToDbAsync(string storageKey, string contentType, string filePath, long totalBytes, CancellationToken ct)
+    {
+        if (_scopeFactory is null || totalBytes <= 0 || totalBytes > MaxDbAssetBytes) return;
+
+        if (totalBytes <= ChunkSizeBytes)
         {
-            existing.ContentType = contentType;
-            existing.SizeBytes = data.LongLength;
-            existing.Data = data;
-            existing.UpdatedAt = DateTime.UtcNow;
-            db.StoredAssets.Update(existing);
+            var bytes = await File.ReadAllBytesAsync(filePath, ct);
+            await PersistAssetToDbAsync(storageKey, contentType, bytes, ct);
+            return;
+        }
+
+        using var scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetService<AppStoreDbContext>();
+        if (db is null) return;
+
+        var partPrefix = $"{storageKey}{ChunkKeySeparator}";
+        var existingIds = await db.StoredAssets.AsNoTracking()
+            .Where(x => x.StoragePath == storageKey || x.StoragePath.StartsWith(partPrefix))
+            .ToDictionaryAsync(x => x.StoragePath, x => x.Id, ct);
+
+        var chunkIndex = 0;
+        var buffer = new byte[ChunkSizeBytes];
+        await using (var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, true))
+        {
+            while (true)
+            {
+                var offset = 0;
+                while (offset < ChunkSizeBytes)
+                {
+                    var read = await fs.ReadAsync(buffer.AsMemory(offset, ChunkSizeBytes - offset), ct);
+                    if (read == 0) break;
+                    offset += read;
+                }
+                if (offset == 0) break;
+
+                var chunkData = offset == ChunkSizeBytes ? buffer : buffer[..offset];
+                var chunkKey = BuildChunkKey(storageKey, chunkIndex);
+                existingIds.TryGetValue(chunkKey, out var existingChunkId);
+                await UpsertStoredAssetRowAsync(db, chunkKey, contentType, offset, chunkData, existingChunkId > 0 ? existingChunkId : null, ct);
+                chunkIndex++;
+            }
+        }
+
+        var staleChunks = existingIds
+            .Where(kv => kv.Key.StartsWith(partPrefix, StringComparison.Ordinal)
+                         && int.TryParse(kv.Key[partPrefix.Length..], out var idx)
+                         && idx >= chunkIndex)
+            .Select(kv => new StoredAsset { Id = kv.Value })
+            .ToList();
+        if (staleChunks.Count > 0)
+        {
+            db.StoredAssets.RemoveRange(staleChunks);
+            await db.SaveChangesAsync(ct);
+            db.ChangeTracker.Clear();
+        }
+
+        var manifestBytes = Encoding.UTF8.GetBytes($"{ChunkManifestPrefix}{chunkIndex}:{totalBytes}");
+        existingIds.TryGetValue(storageKey, out var existingManifestId);
+        await UpsertStoredAssetRowAsync(db, storageKey, contentType, totalBytes, manifestBytes, existingManifestId > 0 ? existingManifestId : null, ct);
+    }
+
+    private static async Task UpsertStoredAssetRowAsync(
+        AppStoreDbContext db, string storagePath, string contentType, long sizeBytes, byte[] data, CancellationToken ct)
+    {
+        var existingId = await db.StoredAssets.AsNoTracking()
+            .Where(x => x.StoragePath == storagePath)
+            .Select(x => (int?)x.Id)
+            .FirstOrDefaultAsync(ct);
+
+        await UpsertStoredAssetRowAsync(db, storagePath, contentType, sizeBytes, data, existingId, ct);
+    }
+
+    private static async Task UpsertStoredAssetRowAsync(
+        AppStoreDbContext db, string storagePath, string contentType, long sizeBytes, byte[] data, int? existingId, CancellationToken ct)
+    {
+
+        if (existingId.HasValue)
+        {
+            var existing = new StoredAsset
+            {
+                Id = existingId.Value,
+                StoragePath = storagePath,
+                ContentType = contentType,
+                SizeBytes = sizeBytes,
+                Data = data,
+                UpdatedAt = DateTime.UtcNow
+            };
+            db.StoredAssets.Attach(existing);
+            db.Entry(existing).Property(x => x.ContentType).IsModified = true;
+            db.Entry(existing).Property(x => x.SizeBytes).IsModified = true;
+            db.Entry(existing).Property(x => x.Data).IsModified = true;
+            db.Entry(existing).Property(x => x.UpdatedAt).IsModified = true;
         }
         else
         {
             await db.StoredAssets.AddAsync(new StoredAsset
             {
-                StoragePath = storageKey,
+                StoragePath = storagePath,
                 ContentType = contentType,
-                SizeBytes = data.LongLength,
+                SizeBytes = sizeBytes,
                 Data = data
             }, ct);
         }
 
         await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+    }
+
+    private static async Task RemoveAssetChunksAsync(AppStoreDbContext db, string storageKey, int fromIndexInclusive, CancellationToken ct)
+    {
+        var prefix = $"{storageKey}{ChunkKeySeparator}";
+        var candidates = await db.StoredAssets.AsNoTracking()
+            .Where(x => x.StoragePath.StartsWith(prefix))
+            .Select(x => new { x.Id, x.StoragePath })
+            .ToListAsync(ct);
+
+        var toRemove = new List<StoredAsset>();
+        foreach (var item in candidates)
+        {
+            var suffix = item.StoragePath[prefix.Length..];
+            if (fromIndexInclusive <= 0 || (int.TryParse(suffix, out var idx) && idx >= fromIndexInclusive))
+                toRemove.Add(new StoredAsset { Id = item.Id });
+        }
+
+        if (toRemove.Count > 0)
+        {
+            db.StoredAssets.RemoveRange(toRemove);
+            await db.SaveChangesAsync(ct);
+            db.ChangeTracker.Clear();
+        }
+    }
+
+    private static string BuildChunkKey(string storageKey, int index) => $"{storageKey}{ChunkKeySeparator}{index:D4}";
+
+    private static bool TryParseChunkManifest(StoredAsset asset, out int chunkCount)
+    {
+        chunkCount = 0;
+        if (asset.SizeBytes <= ChunkSizeBytes || asset.Data.Length == 0 || asset.Data.Length > 128)
+            return false;
+
+        var text = Encoding.UTF8.GetString(asset.Data);
+        if (!text.StartsWith(ChunkManifestPrefix, StringComparison.Ordinal))
+            return false;
+
+        var parts = text[ChunkManifestPrefix.Length..].Split(':');
+        return parts.Length >= 1 && int.TryParse(parts[0], out chunkCount) && chunkCount > 0;
+    }
+
+    private static async Task<Stream?> RehydrateChunkedAssetAsync(AppStoreDbContext db, string dbKey, int chunkCount, string fullPath)
+    {
+        var dir = Path.GetDirectoryName(fullPath);
+        if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+
+        var tempPath = $"{fullPath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await using (var fs = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
+            {
+                for (var i = 0; i < chunkCount; i++)
+                {
+                    var partKey = BuildChunkKey(dbKey, i);
+                    var part = await db.StoredAssets.AsNoTracking()
+                        .FirstOrDefaultAsync(x => x.StoragePath == partKey);
+                    if (part is null || part.Data.Length == 0)
+                    {
+                        fs.Close();
+                        try { File.Delete(tempPath); } catch { }
+                        return null;
+                    }
+                    await fs.WriteAsync(part.Data);
+                }
+            }
+
+            try
+            {
+                File.Move(tempPath, fullPath, overwrite: true);
+            }
+            catch (IOException) when (File.Exists(fullPath))
+            {
+                try { File.Delete(tempPath); } catch { }
+            }
+
+            return new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, true);
+        }
+        catch
+        {
+            try { File.Delete(tempPath); } catch { }
+            return null;
+        }
     }
 
     private static string NormalizeStorageKey(string path)

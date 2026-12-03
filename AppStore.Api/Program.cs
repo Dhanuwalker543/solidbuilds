@@ -8,6 +8,7 @@ using AppStore.Infrastructure;
 using AppStore.Infrastructure.Persistence;
 using AppStore.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
@@ -16,6 +17,10 @@ using Microsoft.OpenApi;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddHttpContextAccessor();
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 260L * 1024 * 1024;
+});
 builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddControllers(options =>

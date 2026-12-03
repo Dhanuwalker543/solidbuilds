@@ -67,6 +67,7 @@ public class ApplicationsController : ControllerBase
     [HttpPost("{id:int}/upload")]
     [Authorize(Roles = "Admin")]
     [RequestSizeLimit(260L * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 260L * 1024 * 1024)]
     public async Task<ActionResult<ApiResponse<ApplicationFileDto>>> UploadPackage(
         int id, IFormFile file, [FromForm] string? versionNumber, [FromForm] string? releaseNotes, CancellationToken ct)
     {

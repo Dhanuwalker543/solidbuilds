@@ -603,4 +603,86 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
             }
         }
     }
+
+    [Fact]
+    public async Task ChunkedLargeBinaryUpload_PersistsAcrossDiskWipe_AndCleansChunksOnDelete()
+    {
+        var token = await AuthenticateAdminAsync();
+
+        using var catsReq = new HttpRequestMessage(HttpMethod.Get, "/api/categories/public");
+        var catsBody = await (await _client.SendAsync(catsReq)).Content.ReadFromJsonAsync<ApiResponse<List<CategoryDto>>>(JsonOpts);
+        var catId = catsBody!.Data![0].Id;
+
+        using var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/applications")
+        {
+            Content = JsonContent.Create(new
+            {
+                name = $"ChunkedApp {Guid.NewGuid():N}"[..20],
+                shortDescription = "Tests >4MB chunked DB persistence",
+                fullDescription = "Tests multi-part chunk upload and rehydration.",
+                categoryId = catId,
+                logoUrl = "/storage/Media/logos/monolith-notes-logo.svg",
+                currentVersion = "1.0.0",
+                applicationSize = "5.0 MB",
+                minimumRequirements = "Android 11+",
+                supportedPlatforms = new[] { "Android" },
+                developerName = "SolidBuilds QA",
+                publishMethod = "FileUpload",
+                status = "Published"
+            })
+        };
+        createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var createRes = await _client.SendAsync(createReq);
+        Assert.Equal(HttpStatusCode.Created, createRes.StatusCode);
+        var createdApp = (await createRes.Content.ReadFromJsonAsync<ApiResponse<ApplicationDetailDto>>(JsonOpts))!.Data!;
+
+        // 5.01 MB payload (> 4 MB chunk threshold)
+        var largeApk = new byte[(5 * 1024 * 1024) + 12345];
+        Random.Shared.NextBytes(largeApk);
+        largeApk[0] = (byte)'P';
+        largeApk[1] = (byte)'K';
+
+        using var pkgForm = new MultipartFormDataContent();
+        var binContent = new ByteArrayContent(largeApk);
+        binContent.Headers.ContentType = MediaTypeHeaderValue.Parse("application/vnd.android.package-archive");
+        pkgForm.Add(binContent, "file", "music-test.apk");
+
+        using var uploadReq = new HttpRequestMessage(HttpMethod.Post, $"/api/applications/{createdApp.Id}/upload") { Content = pkgForm };
+        uploadReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var uploadRes = await _client.SendAsync(uploadReq);
+        Assert.Equal(HttpStatusCode.OK, uploadRes.StatusCode);
+
+        // Verify chunked manifest + 2 part rows exist in StoredAssets
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppStoreDbContext>();
+            var partCount = await db.StoredAssets.CountAsync(x => x.StoragePath.Contains("::part="));
+            Assert.True(partCount >= 2);
+        }
+
+        // Delete uploaded local file from Applications/ to force DB chunk rehydration
+        var appDir = Path.Combine(_factory.StorageDir, "Applications");
+        if (Directory.Exists(appDir))
+        {
+            foreach (var f in Directory.GetFiles(appDir, "*.apk"))
+                File.Delete(f);
+        }
+
+        var downloadRes = await _client.GetAsync($"/api/applications/{createdApp.Id}/file");
+        Assert.Equal(HttpStatusCode.OK, downloadRes.StatusCode);
+        var downloadedBytes = await downloadRes.Content.ReadAsByteArrayAsync();
+        Assert.Equal(largeApk, downloadedBytes);
+
+        // Delete application and verify chunk rows are cleaned up
+        using var delReq = new HttpRequestMessage(HttpMethod.Delete, $"/api/applications/{createdApp.Id}");
+        delReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var delRes = await _client.SendAsync(delReq);
+        Assert.Equal(HttpStatusCode.OK, delRes.StatusCode);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppStoreDbContext>();
+            Assert.Equal(0, await db.StoredAssets.CountAsync(x => x.StoragePath.Contains("::part=")));
+        }
+    }
 }

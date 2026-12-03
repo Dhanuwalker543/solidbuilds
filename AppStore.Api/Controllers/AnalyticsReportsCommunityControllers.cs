@@ -243,6 +243,7 @@ public class CommunityAndSettingsController : ControllerBase
     [HttpPost("media/extract-apk-logo")]
     [Authorize(Roles = "Admin")]
     [RequestSizeLimit(260L * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 260L * 1024 * 1024)]
     public async Task<ActionResult<ApiResponse<object>>> ExtractApkLogo(IFormFile file, CancellationToken ct = default)
     {
         if (file is null || file.Length == 0)

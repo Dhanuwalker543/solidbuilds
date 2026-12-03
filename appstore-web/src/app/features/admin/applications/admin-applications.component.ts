@@ -813,7 +813,8 @@ export class AdminApplicationsComponent implements OnInit {
             },
             error: (err) => {
               this.saving.set(false);
-              this.toast.error('App saved, binary upload failed', err?.error?.message);
+              if (!id) this.editingAppId.set(savedId);
+              this.toast.error('App saved, binary upload failed', err?.error?.message || 'Please retry uploading the binary package.');
               this.loadApps();
             },
           });

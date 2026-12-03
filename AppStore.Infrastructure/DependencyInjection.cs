@@ -22,7 +22,10 @@ public static class DependencyInjection
             {
                 case "PostgreSQL":
                     options.UseNpgsql(connectionString, pg =>
-                        pg.MigrationsAssembly(typeof(AppStoreDbContext).Assembly.FullName));
+                    {
+                        pg.MigrationsAssembly(typeof(AppStoreDbContext).Assembly.FullName);
+                        pg.CommandTimeout(120);
+                    });
                     break;
                 case "Sqlite":
                     options.UseSqlite(connectionString);
@@ -119,7 +122,8 @@ public static class DependencyInjection
             Port = uri.Port > 0 ? uri.Port : 5432,
             Database = uri.AbsolutePath.Trim('/'),
             Pooling = true,
-            SslMode = SslMode.Prefer
+            SslMode = SslMode.Prefer,
+            CommandTimeout = 120
         };
 
         if (!string.IsNullOrEmpty(uri.UserInfo))
