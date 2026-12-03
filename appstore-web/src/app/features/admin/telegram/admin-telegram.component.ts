@@ -31,7 +31,7 @@ import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-car
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             (click)="syncUpdates()"
@@ -185,7 +185,7 @@ import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-car
                 <span>Post a confirmation reply with the encrypted link inside the Source Group when a file arrives</span>
               </label>
 
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   (click)="checkWebhookStatus()"
@@ -254,22 +254,22 @@ import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-car
         <app-skeleton-loader variant="table"></app-skeleton-loader>
       } @else {
         <div class="glass-card overflow-x-auto">
-          <table class="w-full text-left text-xs min-w-[980px]">
+          <table class="w-full text-left text-xs min-w-[780px]">
             <thead class="border-b border-[#D9DADB] text-[10px] font-mono uppercase tracking-wider text-[#454849]">
               <tr>
-                <th class="px-5 py-3.5">Source File</th>
-                <th class="px-4 py-3.5">App ID &amp; Catalog Link</th>
-                <th class="px-4 py-3.5">Encrypted Bot Link</th>
-                <th class="px-4 py-3.5">Bot DLs</th>
-                <th class="px-4 py-3.5">Status</th>
-                <th class="px-5 py-3.5 text-right">Actions</th>
+                <th class="px-4 py-3.5">Source File</th>
+                <th class="px-3 py-3.5">App ID &amp; Catalog Link</th>
+                <th class="px-3 py-3.5">Encrypted Bot Link</th>
+                <th class="px-3 py-3.5">Bot DLs</th>
+                <th class="px-3 py-3.5">Status</th>
+                <th class="px-4 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[#D9DADB]/70">
               @for (item of files(); track item.id) {
                 <tr class="hover:bg-white/40 transition-colors align-top">
                   <!-- File Details -->
-                  <td class="px-5 py-3.5 max-w-[270px]">
+                  <td class="px-4 py-3.5 max-w-[220px]">
                     <div class="flex items-start gap-2.5">
                       <div class="w-9 h-9 rounded-xl bg-[#252728] text-[#F4F4F1] flex items-center justify-center shrink-0 mt-0.5">
                         <app-icon name="file-text" [size]="15"></app-icon>
@@ -290,13 +290,13 @@ import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-car
                   </td>
 
                   <!-- App ID & Inline Linker -->
-                  <td class="px-4 py-3.5 min-w-[230px]">
+                  <td class="px-3 py-3.5 min-w-[190px]">
                     @if (item.applicationId) {
                       <div class="flex items-center gap-1.5 mb-2">
                         <span class="px-2 py-0.5 rounded-full bg-[#181A1B] text-[#F4F4F1] font-mono text-[10px] font-semibold">
                           App ID #{{ item.applicationId }}
                         </span>
-                        <span class="font-medium text-[#181A1B] truncate max-w-[140px]">{{ item.applicationName }}</span>
+                        <span class="font-medium text-[#181A1B] truncate max-w-[115px]">{{ item.applicationName }}</span>
                       </div>
                     } @else {
                       <span class="inline-block px-2 py-0.5 rounded-full bg-[#E8E9E7] border border-[#C5C8C7] text-[10px] text-[#454849] mb-2">
@@ -308,7 +308,7 @@ import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-car
                       <select
                         [ngModel]="selectedAppFor(item)"
                         (ngModelChange)="setPendingApp(item.id, $event)"
-                        class="glass-input !py-1 !px-2 !text-[11px] max-w-[155px]"
+                        class="glass-input !py-1 !px-2 !text-[11px] max-w-[130px]"
                       >
                         <option value="">-- Unlinked --</option>
                         @for (app of catalogApps(); track app.id) {
@@ -327,20 +327,20 @@ import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-car
                   </td>
 
                   <!-- Encrypted Bot Deep Link -->
-                  <td class="px-4 py-3.5 max-w-[300px]">
+                  <td class="px-3 py-3.5 max-w-[240px]">
                     <div class="space-y-1.5">
                       <div class="flex items-center gap-1.5">
                         <span class="px-2 py-0.5 rounded bg-white/75 border border-[#C5C8C7] font-mono text-[10px] text-[#252728]">
                           AES-GCM
                         </span>
-                        <code class="font-mono text-[11px] text-[#454849] truncate max-w-[180px]" [title]="item.encryptedToken">
+                        <code class="font-mono text-[11px] text-[#454849] truncate max-w-[155px]" [title]="item.encryptedToken">
                           {{ item.encryptedToken }}
                         </code>
                       </div>
 
                       @if (item.botDeepLink) {
                         <div class="flex items-center gap-1.5">
-                          <code class="font-mono text-[11px] text-[#181A1B] truncate max-w-[205px]" [title]="item.botDeepLink">
+                          <code class="font-mono text-[11px] text-[#181A1B] truncate max-w-[155px]" [title]="item.botDeepLink">
                             {{ item.botDeepLink }}
                           </code>
                           <button
@@ -369,12 +369,12 @@ import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-car
                   </td>
 
                   <!-- Downloads -->
-                  <td class="px-4 py-3.5 font-mono font-medium text-[#181A1B]">
+                  <td class="px-3 py-3.5 font-mono font-medium text-[#181A1B]">
                     {{ item.downloadCount }}
                   </td>
 
                   <!-- Status -->
-                  <td class="px-4 py-3.5">
+                  <td class="px-3 py-3.5">
                     <span
                       class="px-2.5 py-0.5 rounded-full text-[11px] font-medium"
                       [class]="item.isActive ? 'bg-[#181A1B] text-[#F4F4F1]' : 'bg-[#E8E9E7] text-[#454849]'"
@@ -384,7 +384,7 @@ import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-car
                   </td>
 
                   <!-- Row Actions -->
-                  <td class="px-5 py-3.5 text-right space-x-1.5 whitespace-nowrap">
+                  <td class="px-4 py-3.5 text-right space-x-1 whitespace-nowrap">
                     <button
                       type="button"
                       (click)="regenerate(item)"
