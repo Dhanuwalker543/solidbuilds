@@ -181,7 +181,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                               {{ slide.categoryName }} &middot; v{{ slide.currentVersion }}
                             </span>
                             @if (slide.modTag) {
-                              <span class="read-more-green px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold backdrop-blur-md shrink-0">
+                              <span class="mod-badge-hero px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold backdrop-blur-md shrink-0">
                                 {{ slide.modTag }}
                               </span>
                             }
@@ -419,7 +419,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                       <div class="flex flex-wrap items-center gap-2">
                         <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-[#C5C8C7]">{{ app.categoryName }}</span>
                         @if (app.modTag) {
-                          <span class="read-more-green px-2 py-0 rounded-full text-[10px] font-mono font-semibold">{{ app.modTag }}</span>
+                          <span class="mod-badge-hero px-2 py-0 rounded-full text-[10px] font-mono font-semibold backdrop-blur-md">{{ app.modTag }}</span>
                         }
                       </div>
                       <h3 class="text-xl font-semibold text-[#F4F4F1] truncate">{{ app.name }}</h3>

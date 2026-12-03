@@ -120,7 +120,11 @@ using (var scope = app.Services.CreateScope())
         || db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true
         || db.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true)
     {
-        await DbInitializer.SeedAsync(db, storage.StorageRoot, app.Configuration["Telegram:EdgeWebhookUrl"]);
+        await DbInitializer.SeedAsync(
+            db,
+            storage.StorageRoot,
+            app.Configuration["Telegram:EdgeWebhookUrl"],
+            app.Configuration["Telegram:EdgeCacheSecretSha256"]);
     }
 }
 

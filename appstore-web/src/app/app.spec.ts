@@ -111,5 +111,13 @@ describe('SolidBuilds Core', () => {
       'https://solidbuilds.onrender.com/api/applications/17/file',
     );
     expect(resolveBackendAssetUrl('/applications/17', api)).toBe('/applications/17');
+
+    // Edge-cached production mode routes /storage/Media/* via same-origin Pages Function and direct /file via Render
+    expect(
+      resolveBackendAssetUrl('https://solidbuilds.onrender.com/storage/Media/logos/app.png', '', api),
+    ).toBe('/storage/Media/logos/app.png');
+    expect(resolveBackendAssetUrl('/api/applications/17/file', '', api)).toBe(
+      'https://solidbuilds.onrender.com/api/applications/17/file',
+    );
   });
 });

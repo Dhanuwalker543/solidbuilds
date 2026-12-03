@@ -1,11 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { AdminApiService } from '../../../core/services/admin-api.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { StoreApiService } from '../../../core/services/store-api.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { ApplicationDetail, ApplicationSummary, CategoryDto, PaginationMeta } from '../../../core/models/api.models';
+import { ApplicationDetail, ApplicationSummary, CategoryDto, PaginationMeta, TelegramSourceFile } from '../../../core/models/api.models';
+import { extractIconFromApk, formatPackageSize } from '../../../core/utils/apk-icon-extractor';
 import { AppIconComponent } from '../../../shared/components/app-icon.component';
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-card.component';
 import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
@@ -82,6 +84,13 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                     <label class="btn-pill-glass !py-2 !px-3 !text-xs cursor-pointer shrink-0">
                       Upload
                       <input type="file" accept="image/*" (change)="uploadAsset($event, 'logos', 'logoUrl')" class="hidden" />
+                    </label>
+                    <label
+                      class="btn-pill-glass !py-2 !px-3 !text-xs cursor-pointer shrink-0"
+                      title="Extract launcher icon locally from an .apk file without uploading the full APK"
+                    >
+                      {{ extractingApkLogo() ? '...' : 'From .apk' }}
+                      <input type="file" accept=".apk" (change)="extractLogoFromApkPicked($event)" class="hidden" />
                     </label>
                   </div>
                   @if (apkLogoExtracted()) {
@@ -553,9 +562,11 @@ export class AdminApplicationsComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
   private readonly confirmDialog = inject(ConfirmDialogService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly loading = signal(true);
   readonly saving = signal(false);
+  readonly pendingTelegramSourceId = signal<number | null>(null);
   readonly apps = signal<ApplicationSummary[]>([]);
   readonly categories = signal<CategoryDto[]>([]);
   readonly pagination = signal<PaginationMeta | null>(null);
@@ -611,10 +622,19 @@ export class AdminApplicationsComponent implements OnInit {
     this.adminApi.getCategoriesPaged(1, 50).subscribe({
       next: (res) => {
         this.categories.set(res.data ?? []);
-        if (res.data?.length) this.appForm.patchValue({ categoryId: res.data[0].id });
+        if (res.data?.length && !this.editorOpen()) this.appForm.patchValue({ categoryId: res.data[0].id });
       },
     });
     this.loadApps();
+
+    const params = this.route.snapshot.queryParamMap;
+    const editAppId = Number(params.get('editAppId'));
+    const telegramFileId = Number(params.get('telegramFileId'));
+    if (editAppId > 0) {
+      this.openEditForm(editAppId);
+    } else if (telegramFileId > 0) {
+      this.prefillFromTelegramFile(telegramFileId);
+    }
   }
 
   loadApps(): void {
@@ -648,6 +668,7 @@ export class AdminApplicationsComponent implements OnInit {
 
   openNewForm(): void {
     this.editingAppId.set(null);
+    this.pendingTelegramSourceId.set(null);
     this.pendingBinaryFile.set(null);
     this.apkLogoExtracted.set(false);
     this.screenshotUrls.set([]);
@@ -759,29 +780,101 @@ export class AdminApplicationsComponent implements OnInit {
   readonly extractingApkLogo = signal(false);
   readonly apkLogoExtracted = signal(false);
 
+  private prefillFromTelegramFile(sourceFileId: number): void {
+    this.adminApi.getTelegramFiles({ page: 1, pageSize: 100 }).subscribe({
+      next: (res) => {
+        const item = (res.data ?? []).find((f) => f.id === sourceFileId);
+        if (!item) return;
+        this.openNewFromTelegram(item);
+      },
+    });
+  }
+
+  private openNewFromTelegram(item: TelegramSourceFile): void {
+    this.openNewForm();
+    this.pendingTelegramSourceId.set(item.id);
+    const cleanName = item.fileName
+      .replace(/\.[^/.]+$/, '')
+      .replace(/\s*\(\d+\)\s*$/g, '')
+      .replace(/[_-]+/g, ' ')
+      .trim();
+    const isApk = item.fileName.toLowerCase().endsWith('.apk');
+    this.selectedPlatforms.set(isApk ? ['Android'] : ['Windows', 'Android']);
+    this.appForm.patchValue({
+      name: cleanName || item.fileName,
+      applicationSize: item.formattedSize || '18.0 MB',
+      publishMethod: 'ExternalUrl',
+      externalDownloadUrl: item.botDeepLink,
+      logoUrl: item.iconUrl || '/storage/Media/logos/monolith-notes-logo.svg',
+      minimumRequirements: isApk ? 'Android 8.0+' : '64-bit OS, 4 GB RAM',
+    });
+    if (item.iconUrl) {
+      this.apkLogoExtracted.set(true);
+    }
+    this.toast.info('Pre-filled from Telegram Vault', `${item.fileName} ready to publish.`);
+  }
+
+  async extractLogoFromApkPicked(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    await this.extractAndApplyApkLogo(file, true);
+  }
+
   onBinaryPicked(event: Event): void {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
     this.pendingBinaryFile.set(file);
 
     if (file.name.toLowerCase().endsWith('.apk') && this.appForm.value.publishMethod === 'FileUpload') {
-      this.extractingApkLogo.set(true);
-      this.adminApi.extractApkLogo(file).subscribe({
-        next: (res) => {
-          this.extractingApkLogo.set(false);
-          if (res.data?.url) {
+      void this.extractAndApplyApkLogo(file, false);
+    }
+  }
+
+  private async extractAndApplyApkLogo(file: File, updateSizeIfEmpty: boolean): Promise<void> {
+    this.extractingApkLogo.set(true);
+    if (updateSizeIfEmpty && file.size > 0) {
+      this.appForm.patchValue({ applicationSize: formatPackageSize(file.size) });
+    }
+
+    try {
+      const localIcon = await extractIconFromApk(file);
+      if (localIcon) {
+        this.adminApi.uploadMedia(localIcon.file, 'logos').subscribe({
+          next: (res) => {
+            this.extractingApkLogo.set(false);
             this.appForm.patchValue({ logoUrl: res.data.url });
             this.apkLogoExtracted.set(true);
-            this.toast.success('App logo extracted from APK', 'Preview updated — you can upload a custom logo to change it.');
-          } else {
-            this.toast.info('APK selected', 'No icon found inside APK; you can upload a custom logo manually.');
-          }
-        },
-        error: () => {
-          this.extractingApkLogo.set(false);
-        },
-      });
+            this.toast.success('App icon extracted locally from APK', 'Preview updated without uploading the full APK.');
+          },
+          error: () => {
+            this.extractingApkLogo.set(false);
+            this.toast.error('Failed to upload extracted icon');
+          },
+        });
+        return;
+      }
+    } catch {
+      // Fall back to server extraction below
     }
+
+    this.adminApi.extractApkLogo(file).subscribe({
+      next: (res) => {
+        this.extractingApkLogo.set(false);
+        if (res.data?.url) {
+          this.appForm.patchValue({ logoUrl: res.data.url });
+          this.apkLogoExtracted.set(true);
+          this.toast.success('App logo extracted from APK', 'Preview updated — you can upload a custom logo to change it.');
+        } else {
+          this.toast.info('No raster launcher icon found in APK', 'Upload a custom image anytime.');
+        }
+      },
+      error: () => {
+        this.extractingApkLogo.set(false);
+        this.toast.error('APK icon extraction failed');
+      },
+    });
   }
 
   saveApplication(): void {
@@ -797,11 +890,16 @@ export class AdminApplicationsComponent implements OnInit {
     };
 
     const id = this.editingAppId();
+    const pendingTgId = !id ? this.pendingTelegramSourceId() : null;
     const obs = id ? this.adminApi.updateApplication(id, payload) : this.adminApi.createApplication(payload);
 
     obs.subscribe({
       next: (res) => {
         const savedId = res.data.id;
+        if (pendingTgId) {
+          this.pendingTelegramSourceId.set(null);
+          this.adminApi.linkTelegramFile(pendingTgId, savedId, true, true).subscribe({ error: () => {} });
+        }
         const bin = this.pendingBinaryFile();
         if (bin && val.publishMethod === 'FileUpload') {
           this.adminApi.uploadApplicationPackage(savedId, bin, val.currentVersion, val.releaseNotes).subscribe({

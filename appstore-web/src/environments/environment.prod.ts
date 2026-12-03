@@ -1,4 +1,5 @@
 export const environment = {
   production: true,
-  apiBaseUrl: 'https://solidbuilds.onrender.com',
+  apiBaseUrl: '',
+  directRenderBaseUrl: 'https://solidbuilds.onrender.com',
 };

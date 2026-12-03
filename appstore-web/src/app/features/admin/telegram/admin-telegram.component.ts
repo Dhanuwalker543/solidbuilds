@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import {
   ApplicationSummary,
   PaginationMeta,
@@ -11,6 +12,7 @@ import {
 import { AdminApiService } from '../../../core/services/admin-api.service';
 import { StoreApiService } from '../../../core/services/store-api.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { extractIconFromApk } from '../../../core/utils/apk-icon-extractor';
 import { AppIconComponent } from '../../../shared/components/app-icon.component';
 import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-card.component';
 
@@ -288,8 +290,12 @@ import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-car
                   <!-- File Details -->
                   <td class="px-4 py-3.5 max-w-[220px]">
                     <div class="flex items-start gap-2.5">
-                      <div class="w-9 h-9 rounded-xl bg-[#252728] text-[#F4F4F1] flex items-center justify-center shrink-0 mt-0.5">
-                        <app-icon name="file-text" [size]="15"></app-icon>
+                      <div class="w-10 h-10 rounded-xl bg-[#252728] text-[#F4F4F1] flex items-center justify-center shrink-0 mt-0.5 overflow-hidden border border-[#C5C8C7]/60">
+                        @if (item.iconUrl) {
+                          <img [src]="item.iconUrl" [alt]="item.fileName" class="w-full h-full object-cover" />
+                        } @else {
+                          <app-icon name="file-text" [size]="16"></app-icon>
+                        }
                       </div>
                       <div class="min-w-0">
                         <p class="font-semibold text-[#181A1B] break-all">{{ item.fileName }}</p>
@@ -402,6 +408,33 @@ import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-car
 
                   <!-- Row Actions -->
                   <td class="px-4 py-3.5 text-right space-x-1 whitespace-nowrap">
+                    @if (item.canExtractViaBotApi) {
+                      <button
+                        type="button"
+                        (click)="extractIconViaBot(item)"
+                        [disabled]="extractingIconId() === item.id"
+                        class="btn-pill-glass !py-1 !px-2.5 !text-[11px]"
+                        title="Extract icon directly from Telegram Bot API (<= 20 MB APK or thumbnail)"
+                      >
+                        {{ extractingIconId() === item.id ? 'Extracting...' : 'Bot Icon' }}
+                      </button>
+                    } @else if (item.fileName.toLowerCase().endsWith('.apk')) {
+                      <label
+                        class="btn-pill-glass !py-1 !px-2.5 !text-[11px] cursor-pointer inline-flex items-center"
+                        title="Telegram Cloud Bot API caps getFile at 20 MB — extract crisp icon locally from your .apk without uploading it"
+                      >
+                        {{ extractingIconId() === item.id ? 'Extracting...' : 'Icon .apk' }}
+                        <input type="file" accept=".apk" (change)="extractIconFromLocalApk($event, item)" class="hidden" />
+                      </label>
+                    }
+                    <button
+                      type="button"
+                      (click)="publishFromVault(item)"
+                      class="btn-pill-primary !py-1 !px-2.5 !text-[11px]"
+                      title="Open Applications editor pre-filled with this file, link & extracted icon"
+                    >
+                      {{ item.applicationId ? 'Edit App' : 'Publish' }}
+                    </button>
                     <button
                       type="button"
                       (click)="regenerate(item)"
@@ -462,6 +495,9 @@ export class AdminTelegramComponent implements OnInit {
   private readonly storeApi = inject(StoreApiService);
   private readonly toast = inject(ToastService);
   private readonly fb = inject(FormBuilder);
+  private readonly router = inject(Router);
+
+  readonly extractingIconId = signal<number | null>(null);
 
   readonly config = signal<TelegramConfig | null>(null);
   readonly files = signal<TelegramSourceFile[]>([]);
@@ -702,6 +738,69 @@ export class AdminTelegramComponent implements OnInit {
         this.toast.success('Vault entry deleted');
       },
     });
+  }
+
+  extractIconViaBot(item: TelegramSourceFile): void {
+    this.extractingIconId.set(item.id);
+    this.adminApi.extractTelegramFileIcon(item.id).subscribe({
+      next: (res) => {
+        this.extractingIconId.set(null);
+        this.files.update((list) => list.map((f) => (f.id === item.id ? res.data : f)));
+        this.toast.success('Icon extracted via Bot API', res.data.applicationId ? 'Applied to vault entry and linked app.' : 'Ready to publish.');
+      },
+      error: (err) => {
+        this.extractingIconId.set(null);
+        this.toast.error('Icon extraction failed', err?.error?.message || 'Try uploading via local Icon .apk picker.');
+      },
+    });
+  }
+
+  async extractIconFromLocalApk(event: Event, item: TelegramSourceFile): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+
+    this.extractingIconId.set(item.id);
+    try {
+      const extracted = await extractIconFromApk(file);
+      if (!extracted) {
+        this.extractingIconId.set(null);
+        this.toast.info('No raster icon found', 'Could not locate an ic_launcher PNG/WebP inside this APK.');
+        return;
+      }
+
+      this.adminApi.uploadMedia(extracted.file, 'logos').subscribe({
+        next: (uploadRes) => {
+          this.adminApi.setTelegramFileIcon(item.id, uploadRes.data.url, true).subscribe({
+            next: (saveRes) => {
+              this.extractingIconId.set(null);
+              this.files.update((list) => list.map((f) => (f.id === item.id ? saveRes.data : f)));
+              this.toast.success('Icon extracted & saved', saveRes.data.applicationId ? 'Updated both Vault entry and linked app logo.' : 'Icon ready to use when publishing.');
+            },
+            error: () => {
+              this.extractingIconId.set(null);
+              this.toast.error('Failed to attach extracted icon');
+            },
+          });
+        },
+        error: () => {
+          this.extractingIconId.set(null);
+          this.toast.error('Failed to upload extracted icon');
+        },
+      });
+    } catch {
+      this.extractingIconId.set(null);
+      this.toast.error('Could not parse APK file locally');
+    }
+  }
+
+  publishFromVault(item: TelegramSourceFile): void {
+    if (item.applicationId) {
+      void this.router.navigate(['/admin/applications'], { queryParams: { editAppId: item.applicationId } });
+    } else {
+      void this.router.navigate(['/admin/applications'], { queryParams: { telegramFileId: item.id } });
+    }
   }
 
   async copyLink(url: string): Promise<void> {

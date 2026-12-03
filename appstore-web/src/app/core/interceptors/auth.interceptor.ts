@@ -56,7 +56,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   const apiBase = environment.apiBaseUrl.replace(/\/+$/, '');
-  const targetUrl = apiBase && url.startsWith('/api') ? `${apiBase}${url}` : url;
+  const directRenderBase = (environment.directRenderBaseUrl ?? '').replace(/\/+$/, '');
+  const useDirectRender =
+    !!directRenderBase &&
+    (/^\/api\/applications\/\d+\/(upload|versions|file)(\?|$)/i.test(url) ||
+      /^\/api\/media\/extract-apk-logo(\?|$)/i.test(url));
+  const effectiveApiBase = useDirectRender ? directRenderBase : apiBase;
+  const targetUrl = effectiveApiBase && url.startsWith('/api') ? `${effectiveApiBase}${url}` : url;
 
   const cloned =
     Object.keys(headers).length > 0 || targetUrl !== url
@@ -68,8 +74,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(cloned).pipe(
     map((event) => {
-      if (apiBase && event instanceof HttpResponse && event.body && typeof event.body === 'object') {
-        return event.clone({ body: prefixMediaUrls(event.body, apiBase) });
+      if (event instanceof HttpResponse && event.body && typeof event.body === 'object') {
+        return event.clone({ body: prefixMediaUrls(event.body, apiBase, directRenderBase) });
       }
       return event;
     }),
@@ -101,26 +107,38 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   );
 };
 
-export function resolveBackendAssetUrl(value: string, apiBase = environment.apiBaseUrl): string {
+export function resolveBackendAssetUrl(
+  value: string,
+  apiBase = environment.apiBaseUrl,
+  directRenderBase = environment.directRenderBaseUrl ?? '',
+): string {
   const cleanBase = apiBase.replace(/\/+$/, '');
+  const cleanRender = directRenderBase.replace(/\/+$/, '');
+  if (!cleanBase && cleanRender && value.startsWith(`${cleanRender}/storage/`)) {
+    return value.slice(cleanRender.length);
+  }
+  if (/^\/api\/applications\/\d+\/file(\?.*)?$/i.test(value)) {
+    const fileHost = cleanBase || cleanRender;
+    return fileHost ? `${fileHost}${value}` : value;
+  }
   if (!cleanBase) return value;
-  if (value.startsWith('/storage/') || /^\/api\/applications\/\d+\/file(\?.*)?$/i.test(value)) {
+  if (value.startsWith('/storage/')) {
     return `${cleanBase}${value}`;
   }
   return value;
 }
 
-function prefixMediaUrls<T>(value: T, apiBase: string): T {
+function prefixMediaUrls<T>(value: T, apiBase: string, directRenderBase = ''): T {
   if (typeof value === 'string') {
-    return resolveBackendAssetUrl(value, apiBase) as T;
+    return resolveBackendAssetUrl(value, apiBase, directRenderBase) as T;
   }
   if (Array.isArray(value)) {
-    return value.map((item) => prefixMediaUrls(item, apiBase)) as T;
+    return value.map((item) => prefixMediaUrls(item, apiBase, directRenderBase)) as T;
   }
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = prefixMediaUrls(v, apiBase);
+      out[k] = prefixMediaUrls(v, apiBase, directRenderBase);
     }
     return out as T;
   }

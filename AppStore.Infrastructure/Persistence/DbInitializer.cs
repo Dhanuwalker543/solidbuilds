@@ -11,7 +11,11 @@ namespace AppStore.Infrastructure.Persistence;
 
 public static class DbInitializer
 {
-    public static async Task SeedAsync(AppStoreDbContext db, string storageRoot, string? defaultEdgeWebhookUrl = null)
+    public static async Task SeedAsync(
+        AppStoreDbContext db,
+        string storageRoot,
+        string? defaultEdgeWebhookUrl = null,
+        string? edgeCacheSecretSha256 = null)
     {
         if (db.Database.IsSqlServer() && db.Database.GetMigrations().Any())
         {
@@ -34,7 +38,7 @@ public static class DbInitializer
         await EnsureTelegramSourceFilesTableAsync(db);
         await EnsureApplicationModColumnsAsync(db);
         await EnsurePostgresPublicSchemaHardenedAsync(db);
-        await EnsureTelegramSeedAsync(db, defaultEdgeWebhookUrl);
+        await EnsureTelegramSeedAsync(db, defaultEdgeWebhookUrl, edgeCacheSecretSha256);
 
         Directory.CreateDirectory(Path.Combine(storageRoot, "Applications"));
         Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "logos"));
@@ -1487,6 +1491,8 @@ public static class DbInitializer
                         "ApplicationId" INTEGER NULL CONSTRAINT "FK_TelegramSourceFiles_Applications_ApplicationId" REFERENCES "Applications" ("Id") ON DELETE SET NULL,
                         "EncryptedToken" TEXT NOT NULL,
                         "BotDeepLink" TEXT NOT NULL,
+                        "ThumbnailFileId" TEXT NULL,
+                        "IconUrl" TEXT NULL,
                         "DownloadCount" INTEGER NOT NULL,
                         "LastDownloadedAt" TEXT NULL,
                         "CreatedAt" TEXT NOT NULL,
@@ -1498,6 +1504,8 @@ public static class DbInitializer
                     CREATE INDEX IF NOT EXISTS "IX_TelegramSourceFiles_TelegramChatId_TelegramMessageId" ON "TelegramSourceFiles" ("TelegramChatId", "TelegramMessageId");
                     CREATE INDEX IF NOT EXISTS "IX_TelegramSourceFiles_ApplicationId" ON "TelegramSourceFiles" ("ApplicationId");
                     """);
+                try { await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "TelegramSourceFiles" ADD COLUMN "ThumbnailFileId" TEXT NULL;"""); } catch { }
+                try { await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "TelegramSourceFiles" ADD COLUMN "IconUrl" TEXT NULL;"""); } catch { }
             }
             else if (db.Database.IsNpgsql())
             {
@@ -1516,12 +1524,16 @@ public static class DbInitializer
                         "ApplicationId" integer NULL REFERENCES "Applications" ("Id") ON DELETE SET NULL,
                         "EncryptedToken" character varying(128) NOT NULL,
                         "BotDeepLink" character varying(500) NOT NULL,
+                        "ThumbnailFileId" character varying(500) NULL,
+                        "IconUrl" character varying(500) NULL,
                         "DownloadCount" bigint NOT NULL,
                         "LastDownloadedAt" timestamp with time zone NULL,
                         "CreatedAt" timestamp with time zone NOT NULL,
                         "UpdatedAt" timestamp with time zone NULL,
                         "IsActive" boolean NOT NULL
                     );
+                    ALTER TABLE "TelegramSourceFiles" ADD COLUMN IF NOT EXISTS "ThumbnailFileId" character varying(500) NULL;
+                    ALTER TABLE "TelegramSourceFiles" ADD COLUMN IF NOT EXISTS "IconUrl" character varying(500) NULL;
                     CREATE UNIQUE INDEX IF NOT EXISTS "IX_TelegramSourceFiles_EncryptedToken" ON "TelegramSourceFiles" ("EncryptedToken");
                     CREATE INDEX IF NOT EXISTS "IX_TelegramSourceFiles_TelegramFileUniqueId" ON "TelegramSourceFiles" ("TelegramFileUniqueId");
                     CREATE INDEX IF NOT EXISTS "IX_TelegramSourceFiles_TelegramChatId_TelegramMessageId" ON "TelegramSourceFiles" ("TelegramChatId", "TelegramMessageId");
@@ -1547,6 +1559,8 @@ public static class DbInitializer
                             ApplicationId int NULL FOREIGN KEY REFERENCES Applications(Id) ON DELETE SET NULL,
                             EncryptedToken nvarchar(128) NOT NULL,
                             BotDeepLink nvarchar(500) NOT NULL,
+                            ThumbnailFileId nvarchar(500) NULL,
+                            IconUrl nvarchar(500) NULL,
                             DownloadCount bigint NOT NULL,
                             LastDownloadedAt datetime2 NULL,
                             CreatedAt datetime2 NOT NULL,
@@ -1555,6 +1569,8 @@ public static class DbInitializer
                         );
                         CREATE UNIQUE INDEX IX_TelegramSourceFiles_EncryptedToken ON TelegramSourceFiles (EncryptedToken);
                     END
+                    IF COL_LENGTH('TelegramSourceFiles', 'ThumbnailFileId') IS NULL ALTER TABLE TelegramSourceFiles ADD ThumbnailFileId nvarchar(500) NULL;
+                    IF COL_LENGTH('TelegramSourceFiles', 'IconUrl') IS NULL ALTER TABLE TelegramSourceFiles ADD IconUrl nvarchar(500) NULL;
                     """);
             }
         }
@@ -1628,19 +1644,162 @@ public static class DbInitializer
         }
     }
 
-    private static async Task EnsureTelegramSeedAsync(AppStoreDbContext db, string? defaultEdgeWebhookUrl = null)
+    private static async Task EnsureTelegramSeedAsync(
+        AppStoreDbContext db,
+        string? defaultEdgeWebhookUrl = null,
+        string? edgeCacheSecretSha256 = null)
     {
         if (db.Database.IsNpgsql())
         {
             try
             {
                 await db.Database.ExecuteSqlRawAsync("""
+                    CREATE TABLE IF NOT EXISTS public."EdgeHttpCache" (
+                        "CacheKey" character varying(500) PRIMARY KEY,
+                        "StatusCode" integer NOT NULL,
+                        "ContentType" character varying(150) NOT NULL,
+                        "BodyText" text NOT NULL,
+                        "UpdatedAt" timestamp with time zone NOT NULL DEFAULT now()
+                    );
+                    ALTER TABLE public."EdgeHttpCache" ENABLE ROW LEVEL SECURITY;
+
+                    CREATE OR REPLACE FUNCTION public.edge_assert_auth(p_auth text)
+                    RETURNS void
+                    LANGUAGE plpgsql
+                    SECURITY DEFINER
+                    SET search_path = public, pg_catalog, pg_temp
+                    AS $edge_fn$
+                    DECLARE
+                        v_expected text;
+                        v_provided text;
+                    BEGIN
+                        SELECT "SettingValue" INTO v_expected
+                        FROM public."PlatformSettings"
+                        WHERE "SettingKey" = 'EdgeCache.SecretSha256'
+                        LIMIT 1;
+
+                        v_provided := encode(sha256(convert_to(COALESCE(p_auth, ''), 'UTF8')), 'hex');
+                        IF v_expected IS NULL OR v_expected = '' OR v_provided IS DISTINCT FROM v_expected THEN
+                            RAISE EXCEPTION 'Unauthorized' USING ERRCODE = '42501';
+                        END IF;
+                    END;
+                    $edge_fn$;
+
+                    CREATE OR REPLACE FUNCTION public.edge_cache_get(p_auth text, p_key text)
+                    RETURNS jsonb
+                    LANGUAGE plpgsql
+                    SECURITY DEFINER
+                    SET search_path = public, pg_catalog, pg_temp
+                    AS $edge_fn$
+                    DECLARE
+                        v_row record;
+                    BEGIN
+                        PERFORM public.edge_assert_auth(p_auth);
+
+                        SELECT "CacheKey", "StatusCode", "ContentType", "BodyText", "UpdatedAt"
+                        INTO v_row
+                        FROM public."EdgeHttpCache"
+                        WHERE "CacheKey" = LEFT(COALESCE(p_key, ''), 500)
+                        LIMIT 1;
+
+                        IF v_row."CacheKey" IS NULL THEN
+                            RETURN jsonb_build_object('found', false);
+                        END IF;
+
+                        RETURN jsonb_build_object(
+                            'found', true,
+                            'statusCode', v_row."StatusCode",
+                            'contentType', v_row."ContentType",
+                            'bodyText', v_row."BodyText",
+                            'updatedAt', v_row."UpdatedAt"
+                        );
+                    END;
+                    $edge_fn$;
+
+                    CREATE OR REPLACE FUNCTION public.edge_cache_set(p_auth text, p_key text, p_status integer, p_content_type text, p_body text)
+                    RETURNS void
+                    LANGUAGE plpgsql
+                    SECURITY DEFINER
+                    SET search_path = public, pg_catalog, pg_temp
+                    AS $edge_fn$
+                    BEGIN
+                        PERFORM public.edge_assert_auth(p_auth);
+
+                        INSERT INTO public."EdgeHttpCache" ("CacheKey", "StatusCode", "ContentType", "BodyText", "UpdatedAt")
+                        VALUES (LEFT(p_key, 500), p_status, LEFT(COALESCE(p_content_type, 'application/json'), 150), p_body, now())
+                        ON CONFLICT ("CacheKey") DO UPDATE SET
+                            "StatusCode" = EXCLUDED."StatusCode",
+                            "ContentType" = EXCLUDED."ContentType",
+                            "BodyText" = EXCLUDED."BodyText",
+                            "UpdatedAt" = now();
+                    END;
+                    $edge_fn$;
+
+                    CREATE OR REPLACE FUNCTION public.edge_cache_invalidate_prefix(p_auth text, p_prefix text)
+                    RETURNS void
+                    LANGUAGE plpgsql
+                    SECURITY DEFINER
+                    SET search_path = public, pg_catalog, pg_temp
+                    AS $edge_fn$
+                    BEGIN
+                        PERFORM public.edge_assert_auth(p_auth);
+                        DELETE FROM public."EdgeHttpCache" WHERE "CacheKey" LIKE COALESCE(p_prefix, '') || '%';
+                    END;
+                    $edge_fn$;
+
+                    CREATE OR REPLACE FUNCTION public.edge_get_media_asset(p_auth text, p_storage_path text)
+                    RETURNS jsonb
+                    LANGUAGE plpgsql
+                    SECURITY DEFINER
+                    SET search_path = public, pg_catalog, pg_temp
+                    AS $edge_fn$
+                    DECLARE
+                        v_clean text := ltrim(replace(COALESCE(p_storage_path, ''), '\', '/'), '/');
+                        v_row record;
+                    BEGIN
+                        PERFORM public.edge_assert_auth(p_auth);
+
+                        IF v_clean NOT LIKE 'Media/%' THEN
+                            RETURN jsonb_build_object('found', false);
+                        END IF;
+
+                        SELECT "ContentType", encode("Data", 'base64') AS b64
+                        INTO v_row
+                        FROM public."StoredAssets"
+                        WHERE "StoragePath" = v_clean
+                        LIMIT 1;
+
+                        IF v_row.b64 IS NULL THEN
+                            RETURN jsonb_build_object('found', false);
+                        END IF;
+
+                        RETURN jsonb_build_object(
+                            'found', true,
+                            'contentType', v_row."ContentType",
+                            'base64Data', v_row.b64
+                        );
+                    END;
+                    $edge_fn$;
+
                     DO $$
                     BEGIN
+                        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+                            REVOKE ALL ON TABLE public."EdgeHttpCache" FROM anon;
+                            GRANT EXECUTE ON FUNCTION public.edge_cache_get(text, text) TO anon;
+                            GRANT EXECUTE ON FUNCTION public.edge_cache_set(text, text, integer, text, text) TO anon;
+                            GRANT EXECUTE ON FUNCTION public.edge_cache_invalidate_prefix(text, text) TO anon;
+                            GRANT EXECUTE ON FUNCTION public.edge_get_media_asset(text, text) TO anon;
+                        END IF;
+                        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+                            REVOKE ALL ON TABLE public."EdgeHttpCache" FROM authenticated;
+                        END IF;
+                        REVOKE ALL ON FUNCTION public.edge_assert_auth(text) FROM PUBLIC;
                         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'postgres') THEN
                             GRANT SELECT, INSERT, UPDATE ON TABLE public."PlatformSettings" TO postgres;
                             GRANT SELECT, INSERT, UPDATE ON TABLE public."TelegramSourceFiles" TO postgres;
                             GRANT SELECT, UPDATE ON TABLE public."Applications" TO postgres;
+                            GRANT SELECT ON TABLE public."StoredAssets" TO postgres;
+                            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."EdgeHttpCache" TO postgres;
                             IF to_regclass('public."PlatformSettings_Id_seq"') IS NOT NULL THEN
                                 GRANT USAGE, SELECT ON SEQUENCE public."PlatformSettings_Id_seq" TO postgres;
                             END IF;
@@ -1658,6 +1817,7 @@ public static class DbInitializer
         }
 
         var edgeSeed = string.IsNullOrWhiteSpace(defaultEdgeWebhookUrl) ? string.Empty : defaultEdgeWebhookUrl.Trim();
+        var edgeHash = string.IsNullOrWhiteSpace(edgeCacheSecretSha256) ? string.Empty : edgeCacheSecretSha256.Trim();
         var defaults = new Dictionary<string, (string Val, string Desc)>
         {
             ["Telegram.BotToken"] = (string.Empty, "Telegram Bot API token from @BotFather"),
@@ -1668,7 +1828,8 @@ public static class DbInitializer
             ["Telegram.EncryptionSecret"] = (Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)), "AES-256-GCM key protecting ?start= payload tokens"),
             ["Telegram.LastUpdateOffset"] = ("0", "Last synchronized Telegram getUpdates offset"),
             ["Telegram.WebhookActive"] = ("false", "Whether Telegram webhook is registered with live backend"),
-            ["Telegram.EdgeWebhookUrl"] = (edgeSeed, "Optional always-on Cloudflare Worker URL overriding Render webhook")
+            ["Telegram.EdgeWebhookUrl"] = (edgeSeed, "Optional always-on Cloudflare Worker URL overriding Render webhook"),
+            ["EdgeCache.SecretSha256"] = (edgeHash, "SHA-256 hash authorizing Cloudflare Pages edge cache RPCs")
         };
 
         var existingKeys = await db.PlatformSettings

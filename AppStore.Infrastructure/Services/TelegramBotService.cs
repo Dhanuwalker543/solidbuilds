@@ -27,18 +27,26 @@ public partial class TelegramBotService : ITelegramBotService
     private const string KeyLastWebhookAt = "Telegram.LastWebhookAt";
     private const string KeyLastWebhookError = "Telegram.LastWebhookError";
 
+    private const long MaxTelegramBotApiDownloadBytes = 20L * 1024 * 1024;
+
     private readonly AppStoreDbContext _db;
     private readonly ITelegramApiClient _telegram;
     private readonly IRequestContextService _ctx;
+    private readonly IFileStorageService _storage;
 
     [GeneratedRegex(@"(?i)(?:#app[:=]?|appid[:=])\s*(\d+)", RegexOptions.Compiled)]
     private static partial Regex CaptionAppHintRegex();
 
-    public TelegramBotService(AppStoreDbContext db, ITelegramApiClient telegram, IRequestContextService ctx)
+    public TelegramBotService(
+        AppStoreDbContext db,
+        ITelegramApiClient telegram,
+        IRequestContextService ctx,
+        IFileStorageService storage)
     {
         _db = db;
         _telegram = telegram;
         _ctx = ctx;
+        _storage = storage;
     }
 
     public async Task<TelegramConfigDto> GetConfigAsync(string publicApiBaseUrl, CancellationToken ct = default)
@@ -353,15 +361,24 @@ public partial class TelegramBotService : ITelegramBotService
         file.ApplicationId = targetApp?.Id;
         file.UpdatedAt = DateTime.UtcNow;
 
-        if (targetApp is not null && request.SetAsExternalDownloadUrl && !string.IsNullOrWhiteSpace(file.BotDeepLink))
+        if (targetApp is not null)
         {
-            targetApp.PublishMethod = "ExternalUrl";
-            targetApp.ExternalDownloadUrl = file.BotDeepLink;
-            if (file.FileSizeBytes > 0)
+            if (request.SetAsExternalDownloadUrl && !string.IsNullOrWhiteSpace(file.BotDeepLink))
             {
-                targetApp.SizeBytes = file.FileSizeBytes;
-                targetApp.ApplicationSize = FormatSize(file.FileSizeBytes);
+                targetApp.PublishMethod = "ExternalUrl";
+                targetApp.ExternalDownloadUrl = file.BotDeepLink;
+                if (file.FileSizeBytes > 0)
+                {
+                    targetApp.SizeBytes = file.FileSizeBytes;
+                    targetApp.ApplicationSize = FormatSize(file.FileSizeBytes);
+                }
             }
+
+            if (request.SetIconAsLogo && !string.IsNullOrWhiteSpace(file.IconUrl))
+            {
+                targetApp.LogoUrl = file.IconUrl;
+            }
+
             targetApp.UpdatedAt = DateTime.UtcNow;
             _db.Applications.Update(targetApp);
         }
@@ -403,6 +420,64 @@ public partial class TelegramBotService : ITelegramBotService
         await _db.SaveChangesAsync(ct);
         await LogAdminAsync(adminUserId, "Telegram.TokenRegenerated", file.Id.ToString(),
             $"Regenerated encrypted bot link for '{file.FileName}' (#{file.Id})", ct);
+
+        return MapDto(file);
+    }
+
+    public async Task<TelegramSourceFileDto> ExtractIconAsync(int sourceFileId, int adminUserId, CancellationToken ct = default)
+    {
+        var file = await _db.TelegramSourceFiles
+            .Include(x => x.Application)
+            .FirstOrDefaultAsync(x => x.Id == sourceFileId, ct)
+            ?? throw new NotFoundException($"Telegram source file #{sourceFileId} not found.");
+
+        var botToken = await GetSettingValueAsync(KeyBotToken, ct);
+        if (string.IsNullOrWhiteSpace(botToken))
+            throw new BadRequestException("Configure and save your Telegram Bot Token before extracting icons.");
+
+        var (extractedUrl, failReason) = await TryExtractIconFromTelegramAsync(file, botToken, ct);
+        if (string.IsNullOrWhiteSpace(extractedUrl))
+            throw new BadRequestException(failReason ?? "Could not extract an icon via Telegram Bot API for this file.");
+
+        file.IconUrl = extractedUrl;
+        file.UpdatedAt = DateTime.UtcNow;
+        if (file.Application is not null)
+        {
+            file.Application.LogoUrl = extractedUrl;
+            file.Application.UpdatedAt = DateTime.UtcNow;
+        }
+
+        await _db.SaveChangesAsync(ct);
+        await LogAdminAsync(adminUserId, "Telegram.IconExtracted", file.Id.ToString(),
+            $"Extracted icon via Telegram Bot API for '{file.FileName}' (#{file.Id})", ct);
+
+        return MapDto(file);
+    }
+
+    public async Task<TelegramSourceFileDto> SetIconUrlAsync(
+        int sourceFileId, SetTelegramIconRequest request, int adminUserId, CancellationToken ct = default)
+    {
+        var file = await _db.TelegramSourceFiles
+            .Include(x => x.Application)
+            .FirstOrDefaultAsync(x => x.Id == sourceFileId, ct)
+            ?? throw new NotFoundException($"Telegram source file #{sourceFileId} not found.");
+
+        var cleanUrl = request.IconUrl.Trim();
+        if (string.IsNullOrWhiteSpace(cleanUrl))
+            throw new BadRequestException("Icon URL is required.");
+
+        file.IconUrl = Truncate(cleanUrl, 500);
+        file.UpdatedAt = DateTime.UtcNow;
+
+        if (request.ApplyToLinkedApp && file.Application is not null && !string.IsNullOrWhiteSpace(file.IconUrl))
+        {
+            file.Application.LogoUrl = file.IconUrl;
+            file.Application.UpdatedAt = DateTime.UtcNow;
+        }
+
+        await _db.SaveChangesAsync(ct);
+        await LogAdminAsync(adminUserId, "Telegram.IconSaved", file.Id.ToString(),
+            $"Attached extracted icon to '{file.FileName}' (#{file.Id})", ct);
 
         return MapDto(file);
     }
@@ -487,12 +562,43 @@ public partial class TelegramBotService : ITelegramBotService
             }
         }
 
-        // 2. Capture uploaded file from configured Source Group / Channel
+        // 2. Capture uploaded file (or reply icon photo) from configured Source Group / Channel
         var configuredGroupRaw = GetSetting(map, KeySourceGroupId);
         if (!long.TryParse(configuredGroupRaw, out var configuredGroupId) || chatId != configuredGroupId)
             return UpdateOutcome.Skipped;
 
-        if (!TryExtractMediaFile(msg, out var fileId, out var uniqueId, out var fileName, out var mimeType, out var fileSize))
+        if (msg.TryGetProperty("reply_to_message", out var replyProp) &&
+            replyProp.ValueKind == JsonValueKind.Object &&
+            replyProp.TryGetProperty("message_id", out var replyMidProp) &&
+            replyMidProp.TryGetInt32(out var replyMessageId) &&
+            TryExtractLargestPhotoFileId(msg, out var replyPhotoFileId))
+        {
+            var replyTarget = await _db.TelegramSourceFiles
+                .Include(x => x.Application)
+                .FirstOrDefaultAsync(x => x.TelegramChatId == chatId && x.TelegramMessageId == replyMessageId, ct);
+
+            if (replyTarget is not null)
+            {
+                replyTarget.ThumbnailFileId = Truncate(replyPhotoFileId, 500);
+                var (photoUrl, _) = await TryExtractIconFromTelegramAsync(replyTarget, botToken, ct);
+                if (!string.IsNullOrWhiteSpace(photoUrl))
+                {
+                    replyTarget.IconUrl = photoUrl;
+                    if (replyTarget.Application is not null &&
+                        (string.IsNullOrWhiteSpace(replyTarget.Application.LogoUrl) ||
+                         replyTarget.Application.LogoUrl.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        replyTarget.Application.LogoUrl = photoUrl;
+                        replyTarget.Application.UpdatedAt = DateTime.UtcNow;
+                    }
+                }
+                replyTarget.UpdatedAt = DateTime.UtcNow;
+                await _db.SaveChangesAsync(ct);
+                return UpdateOutcome.Updated;
+            }
+        }
+
+        if (!TryExtractMediaFile(msg, out var fileId, out var uniqueId, out var fileName, out var mimeType, out var fileSize, out var thumbFileId))
             return UpdateOutcome.Skipped;
 
         var caption = msg.TryGetProperty("caption", out var capProp) ? Truncate(capProp.GetString(), 1000) : null;
@@ -517,9 +623,17 @@ public partial class TelegramBotService : ITelegramBotService
             existing.MimeType = Truncate(mimeType, 150);
             existing.FileSizeBytes = fileSize;
             existing.Caption = caption;
+            if (!string.IsNullOrWhiteSpace(thumbFileId))
+                existing.ThumbnailFileId = Truncate(thumbFileId, 500);
             if (string.IsNullOrWhiteSpace(existing.EncryptedToken))
                 existing.EncryptedToken = EncryptSourceId(existing.Id, encSecret);
             existing.BotDeepLink = BuildDeepLink(username, existing.EncryptedToken);
+            if (string.IsNullOrWhiteSpace(existing.IconUrl) && !string.IsNullOrWhiteSpace(botToken))
+            {
+                var (autoIcon, _) = await TryExtractIconFromTelegramAsync(existing, botToken, ct);
+                if (!string.IsNullOrWhiteSpace(autoIcon))
+                    existing.IconUrl = autoIcon;
+            }
             existing.UpdatedAt = DateTime.UtcNow;
 
             await _db.SaveChangesAsync(ct);
@@ -542,6 +656,7 @@ public partial class TelegramBotService : ITelegramBotService
             ApplicationId = matchedApp?.Id,
             EncryptedToken = $"pending-{Guid.NewGuid():N}",
             BotDeepLink = string.Empty,
+            ThumbnailFileId = Truncate(thumbFileId, 500),
             IsActive = true
         };
 
@@ -551,6 +666,13 @@ public partial class TelegramBotService : ITelegramBotService
         entity.EncryptedToken = EncryptSourceId(entity.Id, encSecret);
         entity.BotDeepLink = BuildDeepLink(username, entity.EncryptedToken);
 
+        if (!string.IsNullOrWhiteSpace(botToken))
+        {
+            var (autoIcon, _) = await TryExtractIconFromTelegramAsync(entity, botToken, ct);
+            if (!string.IsNullOrWhiteSpace(autoIcon))
+                entity.IconUrl = autoIcon;
+        }
+
         if (matchedApp is not null && !string.IsNullOrWhiteSpace(entity.BotDeepLink))
         {
             matchedApp.PublishMethod = "ExternalUrl";
@@ -559,6 +681,11 @@ public partial class TelegramBotService : ITelegramBotService
             {
                 matchedApp.SizeBytes = fileSize;
                 matchedApp.ApplicationSize = FormatSize(fileSize);
+            }
+            if (!string.IsNullOrWhiteSpace(entity.IconUrl) &&
+                (string.IsNullOrWhiteSpace(matchedApp.LogoUrl) || matchedApp.LogoUrl.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)))
+            {
+                matchedApp.LogoUrl = entity.IconUrl;
             }
             matchedApp.UpdatedAt = DateTime.UtcNow;
         }
@@ -859,13 +986,14 @@ public partial class TelegramBotService : ITelegramBotService
     }
 
     private static bool TryExtractMediaFile(
-        JsonElement message, out string fileId, out string uniqueId, out string fileName, out string? mimeType, out long fileSize)
+        JsonElement message, out string fileId, out string uniqueId, out string fileName, out string? mimeType, out long fileSize, out string? thumbnailFileId)
     {
         fileId = string.Empty;
         uniqueId = string.Empty;
         fileName = string.Empty;
         mimeType = null;
         fileSize = 0;
+        thumbnailFileId = null;
 
         foreach (var kind in new[] { "document", "video", "audio" })
         {
@@ -876,6 +1004,17 @@ public partial class TelegramBotService : ITelegramBotService
                 fileName = doc.TryGetProperty("file_name", out var fn) ? (fn.GetString() ?? string.Empty) : string.Empty;
                 mimeType = doc.TryGetProperty("mime_type", out var mt) ? mt.GetString() : null;
                 fileSize = doc.TryGetProperty("file_size", out var fs) && fs.TryGetInt64(out var sizeVal) ? sizeVal : 0;
+
+                if (doc.TryGetProperty("thumbnail", out var thumb) && thumb.ValueKind == JsonValueKind.Object &&
+                    thumb.TryGetProperty("file_id", out var tfi))
+                {
+                    thumbnailFileId = tfi.GetString();
+                }
+                else if (doc.TryGetProperty("thumb", out var legacyThumb) && legacyThumb.ValueKind == JsonValueKind.Object &&
+                    legacyThumb.TryGetProperty("file_id", out var ltfi))
+                {
+                    thumbnailFileId = ltfi.GetString();
+                }
 
                 if (string.IsNullOrWhiteSpace(fileName))
                 {
@@ -888,6 +1027,87 @@ public partial class TelegramBotService : ITelegramBotService
         }
 
         return false;
+    }
+
+    private static bool TryExtractLargestPhotoFileId(JsonElement message, out string fileId)
+    {
+        fileId = string.Empty;
+        if (!message.TryGetProperty("photo", out var photos) || photos.ValueKind != JsonValueKind.Array)
+            return false;
+
+        long bestSize = -1;
+        foreach (var item in photos.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) continue;
+            var fid = item.TryGetProperty("file_id", out var f) ? f.GetString() : null;
+            var sz = item.TryGetProperty("file_size", out var s) && s.TryGetInt64(out var val) ? val : 0;
+            if (!string.IsNullOrWhiteSpace(fid) && sz >= bestSize)
+            {
+                bestSize = sz;
+                fileId = fid!;
+            }
+        }
+        return !string.IsNullOrWhiteSpace(fileId);
+    }
+
+    private async Task<(string? IconUrl, string? FailureReason)> TryExtractIconFromTelegramAsync(
+        TelegramSourceFile file, string botToken, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(botToken))
+            return (null, "Telegram Bot Token is not configured.");
+
+        // 1. Prefer attached Telegram thumbnail / reply photo (always tiny & works even on 80MB+ APKs)
+        if (!string.IsNullOrWhiteSpace(file.ThumbnailFileId))
+        {
+            var (ok, filePath, _, err) = await _telegram.GetFileAsync(botToken, file.ThumbnailFileId, ct);
+            if (ok && !string.IsNullOrWhiteSpace(filePath))
+            {
+                var (dlOk, bytes, dlErr) = await _telegram.DownloadFileAsync(botToken, filePath, ct);
+                if (dlOk && bytes is { Length: > 0 })
+                {
+                    var ext = Path.GetExtension(filePath);
+                    if (string.IsNullOrWhiteSpace(ext)) ext = ".jpg";
+                    await using var ms = new MemoryStream(bytes);
+                    try
+                    {
+                        var url = await _storage.SaveMediaFileAsync(ms, $"tg-thumb-{file.Id}{ext}", "logos", ct);
+                        return (url, null);
+                    }
+                    catch (Exception ex)
+                    {
+                        return (null, ex.Message);
+                    }
+                }
+                if (!string.IsNullOrWhiteSpace(dlErr)) return (null, dlErr);
+            }
+        }
+
+        // 2. For APKs within Telegram Cloud Bot API's 20 MB getFile cap, download & extract launcher PNG/WEBP directly
+        if (!file.FileName.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
+            return (null, "Only .apk packages or files with an attached Telegram thumbnail support automatic icon extraction.");
+
+        if (file.FileSizeBytes > MaxTelegramBotApiDownloadBytes)
+        {
+            return (null,
+                $"Telegram Cloud Bot API limits getFile downloads to 20 MB ({FormatSize(file.FileSizeBytes)} is too large). Reply to this APK in your Source Group with an icon image or use 'From .apk' in Admin to extract the icon locally in your browser without uploading the APK.");
+        }
+
+        var (apkOk, apkPath, reportedSize, apkErr) = await _telegram.GetFileAsync(botToken, file.TelegramFileId, ct);
+        if (!apkOk || string.IsNullOrWhiteSpace(apkPath))
+            return (null, apkErr ?? "Telegram getFile failed for this package.");
+
+        if (reportedSize is > MaxTelegramBotApiDownloadBytes)
+            return (null, "File exceeds Telegram Cloud Bot API 20 MB limit.");
+
+        var (bytesOk, apkBytes, downloadErr) = await _telegram.DownloadFileAsync(botToken, apkPath, ct);
+        if (!bytesOk || apkBytes is null || apkBytes.Length == 0)
+            return (null, downloadErr ?? "Could not download APK from Telegram Bot API.");
+
+        await using var apkMs = new MemoryStream(apkBytes);
+        var logoUrl = await _storage.ExtractLogoFromApkAsync(apkMs, file.FileName, ct);
+        return logoUrl is not null
+            ? (logoUrl, null)
+            : (null, "No raster launcher icon (ic_launcher.png/.webp) found inside APK resources.");
     }
 
     private static void DiscoverChatFromUpdate(JsonElement update, Dictionary<long, TelegramDiscoveredChatDto> chatsById)
@@ -979,6 +1199,12 @@ public partial class TelegramBotService : ITelegramBotService
         ApplicationVersion = f.Application?.CurrentVersion,
         EncryptedToken = f.EncryptedToken,
         BotDeepLink = f.BotDeepLink,
+        IconUrl = f.IconUrl,
+        HasTelegramThumbnail = !string.IsNullOrWhiteSpace(f.ThumbnailFileId),
+        CanExtractViaBotApi = !string.IsNullOrWhiteSpace(f.ThumbnailFileId) ||
+            (f.FileName.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) &&
+             f.FileSizeBytes > 0 &&
+             f.FileSizeBytes <= MaxTelegramBotApiDownloadBytes),
         DownloadCount = f.DownloadCount,
         LastDownloadedAt = f.LastDownloadedAt,
         IsActive = f.IsActive,

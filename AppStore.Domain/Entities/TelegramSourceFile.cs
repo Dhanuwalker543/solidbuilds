@@ -14,6 +14,8 @@ public class TelegramSourceFile : BaseEntity
     public int? ApplicationId { get; set; }
     public string EncryptedToken { get; set; } = string.Empty;
     public string BotDeepLink { get; set; } = string.Empty;
+    public string? ThumbnailFileId { get; set; }
+    public string? IconUrl { get; set; }
     public long DownloadCount { get; set; }
     public DateTime? LastDownloadedAt { get; set; }
 

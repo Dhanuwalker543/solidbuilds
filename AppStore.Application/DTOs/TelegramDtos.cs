@@ -55,6 +55,9 @@ public class TelegramSourceFileDto
     public string? ApplicationVersion { get; set; }
     public string EncryptedToken { get; set; } = string.Empty;
     public string BotDeepLink { get; set; } = string.Empty;
+    public string? IconUrl { get; set; }
+    public bool HasTelegramThumbnail { get; set; }
+    public bool CanExtractViaBotApi { get; set; }
     public long DownloadCount { get; set; }
     public DateTime? LastDownloadedAt { get; set; }
     public bool IsActive { get; set; }
@@ -70,6 +73,15 @@ public class LinkTelegramFileRequest
 {
     public int? ApplicationId { get; set; }
     public bool SetAsExternalDownloadUrl { get; set; } = true;
+    public bool SetIconAsLogo { get; set; } = true;
+}
+
+public class SetTelegramIconRequest
+{
+    [Required, MaxLength(500)]
+    public string IconUrl { get; set; } = string.Empty;
+
+    public bool ApplyToLinkedApp { get; set; } = true;
 }
 
 public class TelegramDiscoveredChatDto

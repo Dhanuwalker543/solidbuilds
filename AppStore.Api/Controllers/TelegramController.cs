@@ -102,6 +102,25 @@ public class TelegramController : ControllerBase
         return Ok(ApiResponse<TelegramSourceFileDto>.Ok(dto, "Encrypted bot link regenerated."));
     }
 
+    [HttpPost("files/{id:int}/extract-icon")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<ApiResponse<TelegramSourceFileDto>>> ExtractIcon(int id, CancellationToken ct)
+    {
+        var adminId = _ctx.GetCurrentUserId() ?? throw new UnauthorizedException();
+        var dto = await _telegram.ExtractIconAsync(id, adminId, ct);
+        return Ok(ApiResponse<TelegramSourceFileDto>.Ok(dto, "Application icon extracted via Telegram Bot API."));
+    }
+
+    [HttpPut("files/{id:int}/icon")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<ApiResponse<TelegramSourceFileDto>>> SetIconUrl(
+        int id, [FromBody] SetTelegramIconRequest request, CancellationToken ct)
+    {
+        var adminId = _ctx.GetCurrentUserId() ?? throw new UnauthorizedException();
+        var dto = await _telegram.SetIconUrlAsync(id, request, adminId, ct);
+        return Ok(ApiResponse<TelegramSourceFileDto>.Ok(dto, "Application icon saved to vault entry."));
+    }
+
     [HttpPut("files/{id:int}/active")]
     [Authorize(Roles = "Admin")]
     public async Task<ActionResult<ApiResponse<TelegramSourceFileDto>>> ToggleActive(

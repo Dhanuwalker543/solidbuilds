@@ -342,10 +342,31 @@ export class AdminApiService {
     return this.http.get<ApiResponse<TelegramSourceFile[]>>('/api/telegram/files', { params });
   }
 
-  linkTelegramFile(id: number, applicationId: number | null, setAsExternalDownloadUrl = true): Observable<ApiResponse<TelegramSourceFile>> {
+  linkTelegramFile(
+    id: number,
+    applicationId: number | null,
+    setAsExternalDownloadUrl = true,
+    setIconAsLogo = true,
+  ): Observable<ApiResponse<TelegramSourceFile>> {
     return this.http.put<ApiResponse<TelegramSourceFile>>(`/api/telegram/files/${id}/link`, {
       applicationId,
       setAsExternalDownloadUrl,
+      setIconAsLogo,
+    });
+  }
+
+  extractTelegramFileIcon(id: number): Observable<ApiResponse<TelegramSourceFile>> {
+    return this.http.post<ApiResponse<TelegramSourceFile>>(`/api/telegram/files/${id}/extract-icon`, {});
+  }
+
+  setTelegramFileIcon(
+    id: number,
+    iconUrl: string,
+    applyToLinkedApp = true,
+  ): Observable<ApiResponse<TelegramSourceFile>> {
+    return this.http.put<ApiResponse<TelegramSourceFile>>(`/api/telegram/files/${id}/icon`, {
+      iconUrl,
+      applyToLinkedApp,
     });
   }
 

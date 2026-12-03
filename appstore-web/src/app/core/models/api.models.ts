@@ -559,6 +559,9 @@ export interface TelegramSourceFile {
   applicationVersion?: string;
   encryptedToken: string;
   botDeepLink: string;
+  iconUrl?: string | null;
+  hasTelegramThumbnail?: boolean;
+  canExtractViaBotApi?: boolean;
   downloadCount: number;
   lastDownloadedAt?: string;
   isActive: boolean;

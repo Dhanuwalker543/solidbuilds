@@ -387,6 +387,8 @@ public class AppStoreDbContext : DbContext
             e.Property(x => x.UploadedBy).HasMaxLength(160);
             e.Property(x => x.EncryptedToken).HasMaxLength(128).IsRequired();
             e.Property(x => x.BotDeepLink).HasMaxLength(500).IsRequired();
+            e.Property(x => x.ThumbnailFileId).HasMaxLength(500);
+            e.Property(x => x.IconUrl).HasMaxLength(500);
             e.HasOne(x => x.Application).WithMany().HasForeignKey(x => x.ApplicationId).OnDelete(DeleteBehavior.SetNull);
         });
     }

@@ -91,7 +91,7 @@ import { AppIconComponent } from './app-icon.component';
         }
         <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 gradual-blur-bottom"></div>
         @if (app.modTag) {
-          <span class="absolute top-2.5 left-2.5 z-10 inline-flex items-center px-2 py-0.5 rounded-full read-more-green backdrop-blur-md text-[10px] font-mono font-semibold truncate max-w-[145px]">
+          <span class="absolute top-2.5 left-2.5 z-10 inline-flex items-center px-2 py-0.5 rounded-full mod-badge-hero backdrop-blur-md text-[10px] font-mono font-semibold truncate max-w-[145px]">
             {{ app.modTag }}
           </span>
         }

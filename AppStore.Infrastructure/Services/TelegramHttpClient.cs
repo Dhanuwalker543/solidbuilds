@@ -81,6 +81,61 @@ public class TelegramHttpClient : ITelegramApiClient
         return (true, list, null);
     }
 
+    public async Task<(bool Ok, string? FilePath, long? FileSize, string? Error)> GetFileAsync(
+        string botToken, string fileId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(fileId))
+            return (false, null, null, "Telegram file_id is required.");
+
+        var (ok, result, err) = await CallTelegramAsync(botToken, "getFile", new { file_id = fileId.Trim() }, ct);
+        if (!ok || !result.HasValue)
+            return (false, null, null, err);
+
+        var r = result.Value;
+        var path = r.TryGetProperty("file_path", out var fp) ? fp.GetString() : null;
+        long? size = r.TryGetProperty("file_size", out var fs) && fs.TryGetInt64(out var s) ? s : null;
+        return !string.IsNullOrWhiteSpace(path)
+            ? (true, path, size, null)
+            : (false, null, size, "Telegram getFile response did not include a file_path.");
+    }
+
+    public async Task<(bool Ok, byte[]? Bytes, string? Error)> DownloadFileAsync(
+        string botToken, string filePath, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(botToken) || string.IsNullOrWhiteSpace(filePath))
+            return (false, null, "Bot token and file path are required.");
+
+        const long maxBytes = 25L * 1024 * 1024;
+        var url = $"https://api.telegram.org/file/bot{botToken.Trim()}/{filePath.TrimStart('/')}";
+        try
+        {
+            using var res = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!res.IsSuccessStatusCode)
+                return (false, null, $"Telegram file download failed ({(int)res.StatusCode}).");
+
+            if (res.Content.Headers.ContentLength is long len && len > maxBytes)
+                return (false, null, "File exceeds Telegram Cloud Bot API 20 MB download limit.");
+
+            await using var stream = await res.Content.ReadAsStreamAsync(ct);
+            using var ms = new MemoryStream();
+            var buffer = new byte[65536];
+            long total = 0;
+            int read;
+            while ((read = await stream.ReadAsync(buffer, ct)) > 0)
+            {
+                total += read;
+                if (total > maxBytes)
+                    return (false, null, "File exceeds Telegram Cloud Bot API 20 MB download limit.");
+                await ms.WriteAsync(buffer.AsMemory(0, read), ct);
+            }
+            return (true, ms.ToArray(), null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return (false, null, ex.Message);
+        }
+    }
+
     public async Task<(bool Ok, string? Error)> SendDocumentAsync(
         string botToken, long chatId, string fileId, string? caption, CancellationToken ct = default)
     {

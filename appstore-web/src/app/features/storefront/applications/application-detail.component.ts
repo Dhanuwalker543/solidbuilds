@@ -68,7 +68,7 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                       {{ item.categoryName }}
                     </span>
                     @if (item.modTag) {
-                      <span class="read-more-green px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold backdrop-blur-md">
+                      <span class="mod-badge-hero px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold backdrop-blur-md">
                         {{ item.modTag }}
                       </span>
                     }

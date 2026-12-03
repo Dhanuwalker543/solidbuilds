@@ -929,14 +929,134 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
         Assert.Equal(telegramDeepLink, extDlBody.DownloadUrl);
         Assert.Null(extDlBody.FileName);
     }
+
+    [Fact]
+    public async Task TelegramBotApi_ExtractsApkLauncherIcon_AndPopulatesApplicationLogoOnLink()
+    {
+        var token = await AuthenticateAdminAsync();
+        const long sourceGroupId = -1007766554433L;
+
+        // Build a minimal real .apk ZIP containing res/mipmap-xxxhdpi-v4/ic_launcher.png (> 64 bytes valid PNG signature)
+        var pngHeader = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+        var fakeApkIconBytes = pngHeader.Concat(Enumerable.Repeat((byte)0x42, 96)).ToArray();
+        byte[] apkBytes;
+        using (var apkMs = new MemoryStream())
+        {
+            using (var zip = new System.IO.Compression.ZipArchive(apkMs, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            {
+                var entry = zip.CreateEntry("res/mipmap-xxxhdpi-v4/ic_launcher.png");
+                await using var entryStream = entry.Open();
+                await entryStream.WriteAsync(fakeApkIconBytes);
+            }
+            apkBytes = apkMs.ToArray();
+        }
+        _factory.FakeTelegram.RegisterDownloadableFile("BQAC_SMALL_APK", "documents/MiniPlayer.apk", apkBytes);
+
+        using var cfgReq = new HttpRequestMessage(HttpMethod.Put, "/api/telegram/config")
+        {
+            Content = JsonContent.Create(new
+            {
+                botToken = "999888777:AAFakeTokenSecret123456",
+                botUsername = "SolidBuildsTestBot",
+                sourceGroupId = sourceGroupId.ToString(),
+                notifyInSourceGroup = false
+            })
+        };
+        cfgReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(cfgReq)).StatusCode);
+
+        using var regReq = new HttpRequestMessage(HttpMethod.Post, "/api/telegram/webhook/register");
+        regReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(regReq)).StatusCode);
+
+        // Send a <= 20 MB APK into source group -> Bot API automatically extracts icon
+        var hookReq = new HttpRequestMessage(HttpMethod.Post, "/api/telegram/webhook")
+        {
+            Content = JsonContent.Create(new
+            {
+                update_id = 3001,
+                message = new
+                {
+                    message_id = 88,
+                    chat = new { id = sourceGroupId, type = "supergroup", title = "Source Vault" },
+                    document = new
+                    {
+                        file_id = "BQAC_SMALL_APK",
+                        file_unique_id = "AgAD_SMALL_APK_88",
+                        file_name = "MiniPlayer.apk",
+                        mime_type = "application/vnd.android.package-archive",
+                        file_size = apkBytes.LongLength
+                    }
+                }
+            })
+        };
+        hookReq.Headers.TryAddWithoutValidation("X-Telegram-Bot-Api-Secret-Token", _factory.FakeTelegram.RegisteredSecret);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(hookReq)).StatusCode);
+
+        using var filesReq = new HttpRequestMessage(HttpMethod.Get, "/api/telegram/files?search=MiniPlayer");
+        filesReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var filesRes = await _client.SendAsync(filesReq);
+        Assert.Equal(HttpStatusCode.OK, filesRes.StatusCode);
+        var filesData = (await filesRes.Content.ReadFromJsonAsync<ApiResponse<List<TelegramSourceFileDto>>>(JsonOpts))!.Data!;
+        var vaultItem = Assert.Single(filesData);
+        Assert.NotNull(vaultItem.IconUrl);
+        Assert.StartsWith("/storage/Media/logos/", vaultItem.IconUrl);
+        Assert.True(vaultItem.CanExtractViaBotApi);
+
+        // Extracted icon must be servable cleanly
+        var iconFetch = await _client.GetAsync(vaultItem.IconUrl);
+        Assert.Equal(HttpStatusCode.OK, iconFetch.StatusCode);
+        Assert.Equal(fakeApkIconBytes, await iconFetch.Content.ReadAsByteArrayAsync());
+
+        // Linking to a catalog app copies extracted IconUrl onto the app's LogoUrl too
+        var catsBody = await (await _client.GetAsync("/api/categories/public")).Content.ReadFromJsonAsync<ApiResponse<List<CategoryDto>>>(JsonOpts);
+        using var createAppReq = new HttpRequestMessage(HttpMethod.Post, "/api/applications")
+        {
+            Content = JsonContent.Create(new
+            {
+                name = $"IconTest {Guid.NewGuid():N}"[..20],
+                shortDescription = "Icon link test",
+                fullDescription = "Tests Telegram icon extraction linking to LogoUrl.",
+                categoryId = catsBody!.Data![0].Id,
+                logoUrl = "/storage/Media/logos/monolith-notes-logo.svg",
+                currentVersion = "1.0.0",
+                applicationSize = "1.0 MB",
+                minimumRequirements = "Android 10+",
+                supportedPlatforms = new[] { "Android" },
+                developerName = "SolidBuilds Ops",
+                publishMethod = "ExternalUrl",
+                externalDownloadUrl = vaultItem.BotDeepLink,
+                status = "Published"
+            })
+        };
+        createAppReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var appRes = await _client.SendAsync(createAppReq);
+        Assert.Equal(HttpStatusCode.Created, appRes.StatusCode);
+        var appCreated = (await appRes.Content.ReadFromJsonAsync<ApiResponse<ApplicationDetailDto>>(JsonOpts))!.Data!;
+
+        using var linkReq = new HttpRequestMessage(HttpMethod.Put, $"/api/telegram/files/{vaultItem.Id}/link")
+        {
+            Content = JsonContent.Create(new { applicationId = appCreated.Id, setAsExternalDownloadUrl = true, setIconAsLogo = true })
+        };
+        linkReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(linkReq)).StatusCode);
+
+        var updatedDetail = (await (await _client.GetAsync($"/api/applications/{appCreated.Id}"))
+            .Content.ReadFromJsonAsync<ApiResponse<ApplicationDetailDto>>(JsonOpts))!.Data!;
+        Assert.Equal(vaultItem.IconUrl, updatedDetail.LogoUrl);
+    }
 }
 
 public class FakeTelegramApiClient : ITelegramApiClient
 {
+    private readonly Dictionary<string, (string Path, byte[] Bytes)> _files = new();
     public string RegisteredWebhookUrl { get; private set; } = string.Empty;
     public string RegisteredSecret { get; private set; } = string.Empty;
     public List<(long ChatId, string FileId, string? Caption)> SentDocuments { get; } = new();
     public List<(long ChatId, string Text, int? ReplyToMessageId)> SentMessages { get; } = new();
+
+    public void RegisterDownloadableFile(string fileId, string path, byte[] bytes)
+        => _files[fileId] = (path, bytes);
 
     public Task<(bool Ok, string? Username, string? FirstName, bool? CanReadAllGroupMessages, string? Error)> GetMeAsync(
         string botToken, CancellationToken ct = default)
@@ -957,6 +1077,23 @@ public class FakeTelegramApiClient : ITelegramApiClient
     public Task<(bool Ok, IReadOnlyList<JsonElement> Updates, string? Error)> GetUpdatesAsync(
         string botToken, long? offset, CancellationToken ct = default)
         => Task.FromResult<(bool, IReadOnlyList<JsonElement>, string?)>((true, Array.Empty<JsonElement>(), null));
+
+    public Task<(bool Ok, string? FilePath, long? FileSize, string? Error)> GetFileAsync(
+        string botToken, string fileId, CancellationToken ct = default)
+    {
+        if (_files.TryGetValue(fileId, out var entry))
+            return Task.FromResult<(bool, string?, long?, string?)>((true, entry.Path, entry.Bytes.LongLength, null));
+        return Task.FromResult<(bool, string?, long?, string?)>((false, null, null, "File not found"));
+    }
+
+    public Task<(bool Ok, byte[]? Bytes, string? Error)> DownloadFileAsync(
+        string botToken, string filePath, CancellationToken ct = default)
+    {
+        var match = _files.Values.FirstOrDefault(v => v.Path == filePath);
+        if (match.Bytes is not null)
+            return Task.FromResult<(bool, byte[]?, string?)>((true, match.Bytes, null));
+        return Task.FromResult<(bool, byte[]?, string?)>((false, null, "File path not found"));
+    }
 
     public Task<(bool Ok, string? Error)> SendDocumentAsync(
         string botToken, long chatId, string fileId, string? caption, CancellationToken ct = default)
