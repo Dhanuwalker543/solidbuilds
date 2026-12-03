@@ -84,7 +84,7 @@ async function handleWebhook(request: Request, env: Env): Promise<Response> {
 
   let errorMsg = '';
   try {
-    await processUpdate(update, cfg, env);
+    errorMsg = (await processUpdate(update, cfg, env)) ?? '';
   } catch (err) {
     errorMsg = err instanceof Error ? err.message : String(err);
   }
@@ -98,7 +98,7 @@ async function handleWebhook(request: Request, env: Env): Promise<Response> {
   return jsonResponse({ ok: true });
 }
 
-async function processUpdate(update: Record<string, unknown>, cfg: TelegramConfig, env: Env): Promise<void> {
+async function processUpdate(update: Record<string, unknown>, cfg: TelegramConfig, env: Env): Promise<string | void> {
   const msg = extractMessage(update);
   if (!msg) return;
 
@@ -139,10 +139,14 @@ async function processUpdate(update: Record<string, unknown>, cfg: TelegramConfi
         `Source Group ID is not set in SolidBuilds Admin yet.\n\nCopy this Chat ID into Admin -> Telegram Vault -> Source Group / Channel Chat ID:\n${chatId}`,
         messageId > 0 ? messageId : undefined,
       );
+      return `Ignored file "${media.fileName}" from chat ${chatId}: SourceGroupId is unset.`;
     }
     return;
   }
   if (String(chatId) !== sourceGroup) {
+    if (media && chatType !== 'private') {
+      return `Ignored file "${media.fileName}" from chat ${chatId}: configured SourceGroupId is ${sourceGroup}.`;
+    }
     return;
   }
   if (!media) return;

@@ -1630,6 +1630,33 @@ public static class DbInitializer
 
     private static async Task EnsureTelegramSeedAsync(AppStoreDbContext db, string? defaultEdgeWebhookUrl = null)
     {
+        if (db.Database.IsNpgsql())
+        {
+            try
+            {
+                await db.Database.ExecuteSqlRawAsync("""
+                    DO $$
+                    BEGIN
+                        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'postgres') THEN
+                            GRANT SELECT, INSERT, UPDATE ON TABLE public."PlatformSettings" TO postgres;
+                            GRANT SELECT, INSERT, UPDATE ON TABLE public."TelegramSourceFiles" TO postgres;
+                            GRANT SELECT, UPDATE ON TABLE public."Applications" TO postgres;
+                            IF to_regclass('public."PlatformSettings_Id_seq"') IS NOT NULL THEN
+                                GRANT USAGE, SELECT ON SEQUENCE public."PlatformSettings_Id_seq" TO postgres;
+                            END IF;
+                            IF to_regclass('public."TelegramSourceFiles_Id_seq"') IS NOT NULL THEN
+                                GRANT USAGE, SELECT ON SEQUENCE public."TelegramSourceFiles_Id_seq" TO postgres;
+                            END IF;
+                        END IF;
+                    END $$;
+                    """);
+            }
+            catch
+            {
+                // Ignore cleanly if current database user does not own target tables
+            }
+        }
+
         var edgeSeed = string.IsNullOrWhiteSpace(defaultEdgeWebhookUrl) ? string.Empty : defaultEdgeWebhookUrl.Trim();
         var defaults = new Dictionary<string, (string Val, string Desc)>
         {
