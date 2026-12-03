@@ -851,6 +851,84 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
         Assert.Equal(docsBeforeTamper, _factory.FakeTelegram.SentDocuments.Count);
         Assert.Contains(_factory.FakeTelegram.SentMessages, m => m.ChatId == userDmChatId && m.Text.Contains("no longer active"));
     }
+
+    [Fact]
+    public async Task ExternalUrlPublishMethod_OverridesPreviouslyUploadedFile_OnDownload()
+    {
+        var token = await AuthenticateAdminAsync();
+        var catsBody = await (await _client.GetAsync("/api/categories/public"))
+            .Content.ReadFromJsonAsync<ApiResponse<List<CategoryDto>>>(JsonOpts);
+        var catId = catsBody!.Data![0].Id;
+
+        using var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/applications")
+        {
+            Content = JsonContent.Create(new
+            {
+                name = $"SwitchUrl {Guid.NewGuid():N}"[..20],
+                shortDescription = "Tests ExternalUrl overriding prior binary upload",
+                fullDescription = "Verifies ExternalUrl opens bot link even when an earlier FileUpload exists.",
+                categoryId = catId,
+                logoUrl = "/assets/test-logo.png",
+                currentVersion = "1.0.0",
+                applicationSize = "1.0 KB",
+                minimumRequirements = "Android 10+",
+                supportedPlatforms = new[] { "Android" },
+                developerName = "SolidBuilds Ops",
+                publishMethod = "FileUpload",
+                status = "Published"
+            })
+        };
+        createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var createRes = await _client.SendAsync(createReq);
+        Assert.Equal(HttpStatusCode.Created, createRes.StatusCode);
+        var createdApp = (await createRes.Content.ReadFromJsonAsync<ApiResponse<ApplicationDetailDto>>(JsonOpts))!.Data!;
+
+        var zipBytes = "PK\u0005\u0006"u8.ToArray().Concat(new byte[18]).ToArray();
+        using var pkgForm = new MultipartFormDataContent();
+        var binContent = new ByteArrayContent(zipBytes);
+        binContent.Headers.ContentType = MediaTypeHeaderValue.Parse("application/zip");
+        pkgForm.Add(binContent, "file", "legacy-upload.zip");
+
+        using var uploadReq = new HttpRequestMessage(HttpMethod.Post, $"/api/applications/{createdApp.Id}/upload") { Content = pkgForm };
+        uploadReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(uploadReq)).StatusCode);
+
+        var fileDlRes = await _client.PostAsync($"/api/applications/{createdApp.Id}/download", null);
+        Assert.Equal(HttpStatusCode.OK, fileDlRes.StatusCode);
+        var fileDlBody = (await fileDlRes.Content.ReadFromJsonAsync<ApiResponse<DownloadResponseDto>>(JsonOpts))!.Data!;
+        Assert.False(fileDlBody.IsExternal);
+        Assert.Equal($"/api/applications/{createdApp.Id}/file", fileDlBody.DownloadUrl);
+
+        const string telegramDeepLink = "https://t.me/SolidBuildsTestBot?start=r5XRixBM_MrwOYG1pbVimbgvTest1234567890";
+        using var updateReq = new HttpRequestMessage(HttpMethod.Put, $"/api/applications/{createdApp.Id}")
+        {
+            Content = JsonContent.Create(new
+            {
+                name = createdApp.Name,
+                shortDescription = createdApp.ShortDescription,
+                fullDescription = createdApp.FullDescription,
+                categoryId = createdApp.CategoryId,
+                logoUrl = createdApp.LogoUrl,
+                currentVersion = createdApp.CurrentVersion,
+                applicationSize = createdApp.ApplicationSize,
+                minimumRequirements = createdApp.MinimumRequirements,
+                supportedPlatforms = createdApp.SupportedPlatforms,
+                developerName = createdApp.DeveloperName,
+                publishMethod = "ExternalUrl",
+                externalDownloadUrl = telegramDeepLink,
+                status = "Published"
+            })
+        };
+        updateReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(updateReq)).StatusCode);
+
+        var extDlRes = await _client.PostAsync($"/api/applications/{createdApp.Id}/download", null);
+        Assert.Equal(HttpStatusCode.OK, extDlRes.StatusCode);
+        var extDlBody = (await extDlRes.Content.ReadFromJsonAsync<ApiResponse<DownloadResponseDto>>(JsonOpts))!.Data!;
+        Assert.True(extDlBody.IsExternal);
+        Assert.Equal(telegramDeepLink, extDlBody.DownloadUrl);
+        Assert.Null(extDlBody.FileName);
+    }
 }
 
 public class FakeTelegramApiClient : ITelegramApiClient

@@ -134,7 +134,16 @@ export class StoreApiService {
     const resolvedUrl = resolveBackendAssetUrl(download.downloadUrl);
     if (!resolvedUrl) return;
     if (download.isExternal) {
-      window.open(resolvedUrl, '_blank', 'noopener,noreferrer');
+      const win = window.open(resolvedUrl, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        const anchor = document.createElement('a');
+        anchor.href = resolvedUrl;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+      }
       return;
     }
     const anchor = document.createElement('a');

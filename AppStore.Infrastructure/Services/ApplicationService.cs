@@ -594,9 +594,10 @@ public class ApplicationService : IApplicationService
         repo.Update(app);
         await _uow.SaveChangesAsync(ct);
 
-        var isExternal = app.PublishMethod == "ExternalUrl" && file is null;
+        var hasExternalUrl = !string.IsNullOrWhiteSpace(app.ExternalDownloadUrl);
+        var isExternal = string.Equals(app.PublishMethod, "ExternalUrl", StringComparison.OrdinalIgnoreCase) && hasExternalUrl;
         var downloadUrl = isExternal
-            ? (app.ExternalDownloadUrl ?? "")
+            ? app.ExternalDownloadUrl!.Trim()
             : $"/api/applications/{app.Id}/file";
 
         return new DownloadResponseDto
@@ -606,8 +607,8 @@ public class ApplicationService : IApplicationService
             Version = app.CurrentVersion,
             DownloadUrl = downloadUrl,
             IsExternal = isExternal,
-            FileName = file?.OriginalFileName,
-            Sha256Hash = file?.Sha256Hash,
+            FileName = isExternal ? null : file?.OriginalFileName,
+            Sha256Hash = isExternal ? null : file?.Sha256Hash,
             TotalDownloads = app.TotalDownloads,
             DownloadedAt = now
         };

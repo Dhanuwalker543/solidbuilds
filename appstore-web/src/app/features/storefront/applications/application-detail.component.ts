@@ -114,9 +114,21 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
                   <p class="font-mono text-[11px] text-[#454849] mt-0.5 break-all">SHA-256: {{ dl.sha256Hash }}</p>
                 }
               </div>
-              <span class="px-3 py-1 rounded-full bg-[#252728] text-[#F4F4F1] font-mono text-[11px] shrink-0">
-                Verified Release
-              </span>
+              @if (dl.isExternal && dl.downloadUrl) {
+                <a
+                  [href]="dl.downloadUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="px-3.5 py-1.5 rounded-full bg-[#181A1B] text-[#F4F4F1] font-medium text-[11px] shrink-0 inline-flex items-center gap-1.5 hover:opacity-90"
+                >
+                  <span>Open Download Link</span>
+                  <app-icon name="external-link" [size]="12"></app-icon>
+                </a>
+              } @else {
+                <span class="px-3 py-1 rounded-full bg-[#252728] text-[#F4F4F1] font-mono text-[11px] shrink-0">
+                  Verified Release
+                </span>
+              }
             </div>
           }
         </section>
@@ -460,6 +472,13 @@ export class ApplicationDetailComponent implements OnInit {
   triggerDownload(): void {
     const item = this.app();
     if (!item || this.downloading()) return;
+    const directExternalUrl =
+      item.publishMethod === 'ExternalUrl' && item.externalDownloadUrl?.trim()
+        ? item.externalDownloadUrl.trim()
+        : null;
+    if (directExternalUrl) {
+      window.open(directExternalUrl, '_blank', 'noopener,noreferrer');
+    }
     this.downloading.set(true);
     this.storeApi.recordDownload(item.id).subscribe({
       next: (res) => {
@@ -467,7 +486,9 @@ export class ApplicationDetailComponent implements OnInit {
         if (res.success && res.data) {
           this.lastDownload.set(res.data);
           this.app.update((a) => (a ? { ...a, totalDownloads: res.data.totalDownloads } : a));
-          this.storeApi.triggerFileDownload(res.data);
+          if (!directExternalUrl) {
+            this.storeApi.triggerFileDownload(res.data);
+          }
           this.toast.success('Download initiated', `${item.name} v${res.data.version}`);
         }
       },
