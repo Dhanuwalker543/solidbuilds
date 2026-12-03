@@ -11,7 +11,7 @@ namespace AppStore.Infrastructure.Persistence;
 
 public static class DbInitializer
 {
-    public static async Task SeedAsync(AppStoreDbContext db, string storageRoot)
+    public static async Task SeedAsync(AppStoreDbContext db, string storageRoot, string? defaultEdgeWebhookUrl = null)
     {
         if (db.Database.IsSqlServer() && db.Database.GetMigrations().Any())
         {
@@ -34,7 +34,7 @@ public static class DbInitializer
         await EnsureTelegramSourceFilesTableAsync(db);
         await EnsureApplicationModColumnsAsync(db);
         await EnsurePostgresPublicSchemaHardenedAsync(db);
-        await EnsureTelegramSeedAsync(db);
+        await EnsureTelegramSeedAsync(db, defaultEdgeWebhookUrl);
 
         Directory.CreateDirectory(Path.Combine(storageRoot, "Applications"));
         Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "logos"));
@@ -1628,8 +1628,9 @@ public static class DbInitializer
         }
     }
 
-    private static async Task EnsureTelegramSeedAsync(AppStoreDbContext db)
+    private static async Task EnsureTelegramSeedAsync(AppStoreDbContext db, string? defaultEdgeWebhookUrl = null)
     {
+        var edgeSeed = string.IsNullOrWhiteSpace(defaultEdgeWebhookUrl) ? string.Empty : defaultEdgeWebhookUrl.Trim();
         var defaults = new Dictionary<string, (string Val, string Desc)>
         {
             ["Telegram.BotToken"] = (string.Empty, "Telegram Bot API token from @BotFather"),
@@ -1639,7 +1640,8 @@ public static class DbInitializer
             ["Telegram.WebhookSecret"] = (Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant(), "Secret header token verifying incoming Telegram webhooks"),
             ["Telegram.EncryptionSecret"] = (Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)), "AES-256-GCM key protecting ?start= payload tokens"),
             ["Telegram.LastUpdateOffset"] = ("0", "Last synchronized Telegram getUpdates offset"),
-            ["Telegram.WebhookActive"] = ("false", "Whether Telegram webhook is registered with live backend")
+            ["Telegram.WebhookActive"] = ("false", "Whether Telegram webhook is registered with live backend"),
+            ["Telegram.EdgeWebhookUrl"] = (edgeSeed, "Optional always-on Cloudflare Worker URL overriding Render webhook")
         };
 
         var existingKeys = await db.PlatformSettings

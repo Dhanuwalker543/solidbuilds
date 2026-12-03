@@ -1,0 +1,16 @@
+{
+  "name": "solidbuilds-telegram-edge-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/crypto.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "typescript": "^5.7.3",
+    "wrangler": "^4.169.1"
+  }
+}

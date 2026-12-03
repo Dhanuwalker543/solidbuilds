@@ -6,10 +6,12 @@ obj/
 *.suo
 AppStore.Api/Storage/
 
-# Angular / Node
+# Angular / Node / Cloudflare Worker
 appstore-web/node_modules/
 appstore-web/dist/
 appstore-web/.angular/
+telegram-edge-bot/node_modules/
+telegram-edge-bot/.wrangler/
 
 # OS / IDE
 .DS_Store

@@ -524,6 +524,7 @@ export interface TelegramConfig {
   botUsername: string;
   sourceGroupId: string;
   notifyInSourceGroup: boolean;
+  edgeWebhookUrl: string;
   webhookUrl: string;
   webhookSecretConfigured: boolean;
   webhookActive: boolean;
@@ -537,6 +538,7 @@ export interface UpdateTelegramConfigRequest {
   sourceGroupId?: string;
   clearBotToken?: boolean;
   notifyInSourceGroup: boolean;
+  edgeWebhookUrl?: string;
 }
 
 export interface TelegramSourceFile {

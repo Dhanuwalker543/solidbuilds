@@ -23,6 +23,7 @@ public partial class TelegramBotService : ITelegramBotService
     private const string KeyEncryptionSecret = "Telegram.EncryptionSecret";
     private const string KeyLastUpdateOffset = "Telegram.LastUpdateOffset";
     private const string KeyWebhookActive = "Telegram.WebhookActive";
+    private const string KeyEdgeWebhookUrl = "Telegram.EdgeWebhookUrl";
     private const string KeyLastWebhookAt = "Telegram.LastWebhookAt";
     private const string KeyLastWebhookError = "Telegram.LastWebhookError";
 
@@ -47,6 +48,7 @@ public partial class TelegramBotService : ITelegramBotService
         var username = CleanUsername(GetSetting(map, KeyBotUsername));
         var groupId = GetSetting(map, KeySourceGroupId);
         var notify = string.Equals(GetSetting(map, KeyNotifyInSourceGroup), "true", StringComparison.OrdinalIgnoreCase);
+        var edgeWebhookUrl = GetSetting(map, KeyEdgeWebhookUrl).Trim();
         var webhookSecret = GetSetting(map, KeyWebhookSecret);
         var webhookActive = string.Equals(GetSetting(map, KeyWebhookActive), "true", StringComparison.OrdinalIgnoreCase);
         DateTime? lastAt = DateTime.TryParse(GetSetting(map, KeyLastWebhookAt), out var parsed)
@@ -61,7 +63,8 @@ public partial class TelegramBotService : ITelegramBotService
             BotUsername = username,
             SourceGroupId = groupId,
             NotifyInSourceGroup = notify,
-            WebhookUrl = BuildWebhookUrl(publicApiBaseUrl),
+            EdgeWebhookUrl = edgeWebhookUrl,
+            WebhookUrl = BuildWebhookUrl(publicApiBaseUrl, edgeWebhookUrl),
             WebhookSecretConfigured = !string.IsNullOrWhiteSpace(webhookSecret),
             WebhookActive = webhookActive,
             LastWebhookAt = lastAt,
@@ -98,6 +101,15 @@ public partial class TelegramBotService : ITelegramBotService
 
         await UpsertSettingAsync(KeySourceGroupId, rawGroup, "Telegram Source Group or Channel Chat ID (-100...)", ct);
         await UpsertSettingAsync(KeyNotifyInSourceGroup, request.NotifyInSourceGroup ? "true" : "false", "Reply in Source Group with generated encrypted bot link", ct);
+
+        if (request.EdgeWebhookUrl is not null)
+        {
+            var rawEdge = request.EdgeWebhookUrl.Trim();
+            if (!string.IsNullOrWhiteSpace(rawEdge) && !rawEdge.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                throw new BadRequestException("Edge Webhook URL must start with https://");
+            await UpsertSettingAsync(KeyEdgeWebhookUrl, rawEdge, "Optional always-on Cloudflare Worker URL overriding Render webhook", ct);
+        }
+
         await EnsureSecretsExistAsync(ct);
 
         await _db.SaveChangesAsync(ct);
@@ -162,7 +174,8 @@ public partial class TelegramBotService : ITelegramBotService
         if (string.IsNullOrWhiteSpace(token))
             throw new BadRequestException("Save your Telegram Bot Token before registering the webhook.");
 
-        var webhookUrl = BuildWebhookUrl(publicApiBaseUrl);
+        var edgeUrl = await GetSettingValueAsync(KeyEdgeWebhookUrl, ct);
+        var webhookUrl = BuildWebhookUrl(publicApiBaseUrl, edgeUrl);
         if (!webhookUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             throw new BadRequestException("Telegram requires a public HTTPS backend URL to register a webhook.");
 
@@ -185,13 +198,14 @@ public partial class TelegramBotService : ITelegramBotService
 
     public async Task<TelegramWebhookStatusResultDto> GetWebhookStatusAsync(string publicApiBaseUrl, CancellationToken ct = default)
     {
+        var edgeUrl = await GetSettingValueAsync(KeyEdgeWebhookUrl, ct);
         var token = await GetSettingValueAsync(KeyBotToken, ct);
         if (string.IsNullOrWhiteSpace(token))
         {
             return new TelegramWebhookStatusResultDto
             {
                 Ok = false,
-                WebhookUrl = BuildWebhookUrl(publicApiBaseUrl),
+                WebhookUrl = BuildWebhookUrl(publicApiBaseUrl, edgeUrl),
                 Message = "Bot token not configured yet."
             };
         }
@@ -922,8 +936,10 @@ public partial class TelegramBotService : ITelegramBotService
             ? string.Empty
             : $"https://t.me/{cleanUsername}?start={encryptedToken}";
 
-    private static string BuildWebhookUrl(string publicApiBaseUrl)
-        => $"{publicApiBaseUrl.TrimEnd('/')}/api/telegram/webhook";
+    private static string BuildWebhookUrl(string publicApiBaseUrl, string? edgeWebhookUrl)
+        => !string.IsNullOrWhiteSpace(edgeWebhookUrl)
+            ? edgeWebhookUrl.Trim()
+            : $"{publicApiBaseUrl.TrimEnd('/')}/api/telegram/webhook";
 
     private static string MaskToken(string token)
     {

@@ -179,27 +179,44 @@ import { SkeletonLoaderComponent } from '../../../shared/components/skeleton-car
               </div>
             }
 
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
-              <label class="flex items-center gap-2.5 text-xs text-[#252728] cursor-pointer">
-                <input formControlName="notifyInSourceGroup" type="checkbox" class="accent-[#181A1B]" />
-                <span>Post a confirmation reply with the encrypted link inside the Source Group when a file arrives</span>
-              </label>
+            <div class="space-y-3 pt-1">
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-xs font-medium text-[#252728]">Always-On Edge Webhook URL (Cloudflare Worker, 0ms cold start)</label>
+                  @if (configForm.controls.edgeWebhookUrl.value) {
+                    <span class="read-more-green px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold">0ms Edge Active</span>
+                  }
+                </div>
+                <input
+                  formControlName="edgeWebhookUrl"
+                  type="url"
+                  placeholder="https://solidbuilds-telegram-bot...workers.dev/webhook (leave blank for Render API)"
+                  class="glass-input font-mono text-xs"
+                />
+              </div>
 
-              <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  (click)="checkWebhookStatus()"
-                  class="btn-pill-glass !py-2 !px-3.5 !text-xs"
-                >
-                  Check Webhook Status
-                </button>
-                <button
-                  type="submit"
-                  [disabled]="savingConfig()"
-                  class="btn-pill-primary !py-2 !px-5 !text-xs"
-                >
-                  {{ savingConfig() ? 'Saving...' : 'Save Bot Settings' }}
-                </button>
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+                <label class="flex items-center gap-2.5 text-xs text-[#252728] cursor-pointer">
+                  <input formControlName="notifyInSourceGroup" type="checkbox" class="accent-[#181A1B]" />
+                  <span>Post a confirmation reply with the encrypted link inside the Source Group when a file arrives</span>
+                </label>
+
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    (click)="checkWebhookStatus()"
+                    class="btn-pill-glass !py-2 !px-3.5 !text-xs"
+                  >
+                    Check Webhook Status
+                  </button>
+                  <button
+                    type="submit"
+                    [disabled]="savingConfig()"
+                    class="btn-pill-primary !py-2 !px-5 !text-xs"
+                  >
+                    {{ savingConfig() ? 'Saving...' : 'Save Bot Settings' }}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -479,6 +496,7 @@ export class AdminTelegramComponent implements OnInit {
     botToken: [''],
     botUsername: [''],
     sourceGroupId: [''],
+    edgeWebhookUrl: [''],
     notifyInSourceGroup: [false],
   });
 
@@ -497,6 +515,7 @@ export class AdminTelegramComponent implements OnInit {
           botToken: '',
           botUsername: res.data.botUsername || '',
           sourceGroupId: res.data.sourceGroupId || '',
+          edgeWebhookUrl: res.data.edgeWebhookUrl || '',
           notifyInSourceGroup: res.data.notifyInSourceGroup,
         });
       },
@@ -534,6 +553,7 @@ export class AdminTelegramComponent implements OnInit {
         botToken: val.botToken.trim() || undefined,
         botUsername: val.botUsername.trim(),
         sourceGroupId: val.sourceGroupId.trim(),
+        edgeWebhookUrl: val.edgeWebhookUrl.trim(),
         notifyInSourceGroup: val.notifyInSourceGroup,
       })
       .subscribe({
@@ -544,6 +564,7 @@ export class AdminTelegramComponent implements OnInit {
             botToken: '',
             botUsername: res.data.botUsername || '',
             sourceGroupId: res.data.sourceGroupId || '',
+            edgeWebhookUrl: res.data.edgeWebhookUrl || '',
             notifyInSourceGroup: res.data.notifyInSourceGroup,
           });
           this.toast.success('Telegram configuration saved');

@@ -10,6 +10,7 @@ public class TelegramConfigDto
     public string BotUsername { get; set; } = string.Empty;
     public string SourceGroupId { get; set; } = string.Empty;
     public bool NotifyInSourceGroup { get; set; }
+    public string EdgeWebhookUrl { get; set; } = string.Empty;
     public string WebhookUrl { get; set; } = string.Empty;
     public bool WebhookSecretConfigured { get; set; }
     public bool WebhookActive { get; set; }
@@ -30,6 +31,9 @@ public class UpdateTelegramConfigRequest
 
     public bool ClearBotToken { get; set; }
     public bool NotifyInSourceGroup { get; set; }
+
+    [MaxLength(500)]
+    public string? EdgeWebhookUrl { get; set; }
 }
 
 public class TelegramSourceFileDto

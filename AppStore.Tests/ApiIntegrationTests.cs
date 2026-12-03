@@ -704,7 +704,8 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
         const long sourceGroupId = -1009988776655L;
         const long userDmChatId = 77712345L;
 
-        // 1. Save Telegram Bot configuration
+        // 1. Save Telegram Bot configuration (including Edge Worker webhook override)
+        const string expectedEdgeUrl = "https://solidbuilds-telegram-bot.solidbuilds-telegram-edge-bot.workers.dev/webhook";
         using var cfgReq = new HttpRequestMessage(HttpMethod.Put, "/api/telegram/config")
         {
             Content = JsonContent.Create(new
@@ -712,6 +713,7 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
                 botToken = "999888777:AAFakeTokenSecret123456",
                 botUsername = "@SolidBuildsTestBot",
                 sourceGroupId = sourceGroupId.ToString(),
+                edgeWebhookUrl = expectedEdgeUrl,
                 notifyInSourceGroup = true
             })
         };
@@ -721,13 +723,15 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
         var cfgBody = await cfgRes.Content.ReadFromJsonAsync<ApiResponse<TelegramConfigDto>>(JsonOpts);
         Assert.Equal("SolidBuildsTestBot", cfgBody!.Data!.BotUsername);
         Assert.Contains("****", cfgBody.Data.BotTokenMasked);
+        Assert.Equal(expectedEdgeUrl, cfgBody.Data.EdgeWebhookUrl);
+        Assert.Equal(expectedEdgeUrl, cfgBody.Data.WebhookUrl);
 
-        // 2. Register webhook (behind HTTPS reverse proxy) & reject bad secret header
+        // 2. Register webhook (uses Edge Webhook URL) & reject bad secret header
         using var regReq = new HttpRequestMessage(HttpMethod.Post, "/api/telegram/webhook/register");
         regReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        regReq.Headers.TryAddWithoutValidation("X-Forwarded-Proto", "https");
         var regRes = await _client.SendAsync(regReq);
         Assert.Equal(HttpStatusCode.OK, regRes.StatusCode);
+        Assert.Equal(expectedEdgeUrl, _factory.FakeTelegram.RegisteredWebhookUrl);
         Assert.False(string.IsNullOrWhiteSpace(_factory.FakeTelegram.RegisteredSecret));
 
         var badSecretReq = new HttpRequestMessage(HttpMethod.Post, "/api/telegram/webhook")

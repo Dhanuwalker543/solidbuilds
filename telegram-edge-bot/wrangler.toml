@@ -1,0 +1,7 @@
+name = "solidbuilds-telegram-bot"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+
+[vars]
+SUPABASE_URL = "https://ddqbeolmqfqkcgphosua.supabase.co"
+SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRkcWJlb2xtcWZxa2NncGhvc3VhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTk0NDUsImV4cCI6MjExMTgzNTQ0NX0.FmHGohxxgEKQTIN-o0m8qIYI2liwiQAiN_eJB7vqERc"
