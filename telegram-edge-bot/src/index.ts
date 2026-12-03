@@ -109,22 +109,42 @@ async function processUpdate(update: Record<string, unknown>, cfg: TelegramConfi
   const chatType = String(chat?.['type'] ?? '').toLowerCase();
   const messageId = typeof msg['message_id'] === 'number' ? msg['message_id'] : 0;
 
-  // 1. User sent /start <encrypted_token> in private chat
-  if (chatType === 'private' && typeof msg['text'] === 'string') {
-    const text = msg['text'].trim();
-    if (text.toLowerCase().startsWith('/start')) {
-      await handleStartCommand(chatId, text, cfg, env);
-      return;
+  // 1. Utility command /id or /chatid helps admins copy the exact -100... chat ID right inside Telegram
+  const msgText = typeof msg['text'] === 'string' ? msg['text'].trim() : '';
+  if (/^\/(chatid|id)(?:@[a-z0-9_]+)?(?:\s|$)/i.test(msgText)) {
+    if (cfg.botToken) {
+      const hint =
+        chatType === 'private'
+          ? `Your Telegram Chat ID: ${chatId}\n\nTo set up your Source Group/Channel, add this bot as Admin there and send /id inside that group or channel.`
+          : `Source Group / Channel Chat ID:\n${chatId}\n\nPaste this ID into Admin -> Telegram Vault -> Source Group / Channel Chat ID and save.`;
+      await sendTelegramMessage(cfg.botToken, chatId, hint, messageId > 0 ? messageId : undefined);
     }
-  }
-
-  // 2. Capture files uploaded to configured Source Group / Channel
-  const sourceGroup = cfg.sourceGroupId?.trim();
-  if (!sourceGroup || String(chatId) !== sourceGroup) {
     return;
   }
 
+  // 2. User sent /start <encrypted_token> in private chat
+  if (chatType === 'private' && msgText.toLowerCase().startsWith('/start')) {
+    await handleStartCommand(chatId, msgText, cfg, env);
+    return;
+  }
+
+  // 3. Capture files uploaded to configured Source Group / Channel
   const media = extractMediaFile(msg, messageId);
+  const sourceGroup = cfg.sourceGroupId?.trim();
+  if (!sourceGroup) {
+    if (media && cfg.botToken && chatType !== 'private') {
+      await sendTelegramMessage(
+        cfg.botToken,
+        chatId,
+        `Source Group ID is not set in SolidBuilds Admin yet.\n\nCopy this Chat ID into Admin -> Telegram Vault -> Source Group / Channel Chat ID:\n${chatId}`,
+        messageId > 0 ? messageId : undefined,
+      );
+    }
+    return;
+  }
+  if (String(chatId) !== sourceGroup) {
+    return;
+  }
   if (!media) return;
 
   const caption = typeof msg['caption'] === 'string' ? msg['caption'].slice(0, 1000) : null;
