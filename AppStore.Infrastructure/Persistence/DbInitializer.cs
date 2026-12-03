@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json;
 using AppStore.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace AppStore.Infrastructure.Persistence;
 
@@ -12,12 +14,25 @@ public static class DbInitializer
     public static async Task SeedAsync(AppStoreDbContext db, string storageRoot)
     {
         if (db.Database.IsSqlServer() && db.Database.GetMigrations().Any())
+        {
             await db.Database.MigrateAsync();
+        }
         else
+        {
             await db.Database.EnsureCreatedAsync();
+            if (db.Database.IsNpgsql() && !await PostgresTableExistsAsync(db, "Roles"))
+            {
+                if (await PostgresTableExistsAsync(db, "StoredAssets"))
+                    await db.Database.ExecuteSqlRawAsync("""DROP TABLE IF EXISTS public."StoredAssets";""");
+
+                var creator = db.GetService<IRelationalDatabaseCreator>();
+                await creator.CreateTablesAsync();
+            }
+        }
 
         await EnsureStoredAssetsTableAsync(db);
         await EnsureApplicationModColumnsAsync(db);
+        await EnsurePostgresPublicSchemaHardenedAsync(db);
 
         Directory.CreateDirectory(Path.Combine(storageRoot, "Applications"));
         Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "logos"));
@@ -1283,6 +1298,28 @@ public static class DbInitializer
         await db.SaveChangesAsync();
     }
 
+    private static async Task<bool> PostgresTableExistsAsync(AppStoreDbContext db, string tableName)
+    {
+        var conn = db.Database.GetDbConnection();
+        var shouldClose = conn.State != System.Data.ConnectionState.Open;
+        if (shouldClose) await conn.OpenAsync();
+        try
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = @t)";
+            var param = cmd.CreateParameter();
+            param.ParameterName = "@t";
+            param.Value = tableName;
+            cmd.Parameters.Add(param);
+            var scalar = await cmd.ExecuteScalarAsync();
+            return scalar is bool b && b;
+        }
+        finally
+        {
+            if (shouldClose) await conn.CloseAsync();
+        }
+    }
+
     private static async Task EnsureStoredAssetsTableAsync(AppStoreDbContext db)
     {
         if (!db.Database.IsRelational()) return;
@@ -1357,6 +1394,38 @@ public static class DbInitializer
         catch
         {
             // EnsureCreatedAsync already includes new columns on fresh schemas
+        }
+    }
+
+    private static async Task EnsurePostgresPublicSchemaHardenedAsync(AppStoreDbContext db)
+    {
+        if (!db.Database.IsNpgsql()) return;
+
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync("""
+                DO $$
+                DECLARE
+                    r RECORD;
+                    has_anon boolean := EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon');
+                    has_auth boolean := EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated');
+                BEGIN
+                    FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public'
+                    LOOP
+                        IF has_anon THEN
+                            EXECUTE format('REVOKE ALL ON TABLE public.%I FROM anon', r.tablename);
+                        END IF;
+                        IF has_auth THEN
+                            EXECUTE format('REVOKE ALL ON TABLE public.%I FROM authenticated', r.tablename);
+                        END IF;
+                        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', r.tablename);
+                    END LOOP;
+                END $$;
+                """);
+        }
+        catch
+        {
+            // Ignore cleanly if current role lacks ALTER privileges on pre-existing tables
         }
     }
 
