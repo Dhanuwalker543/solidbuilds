@@ -100,12 +100,18 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   );
 };
 
+export function resolveBackendAssetUrl(value: string, apiBase = environment.apiBaseUrl): string {
+  const cleanBase = apiBase.replace(/\/+$/, '');
+  if (!cleanBase) return value;
+  if (value.startsWith('/storage/') || /^\/api\/applications\/\d+\/file(\?.*)?$/i.test(value)) {
+    return `${cleanBase}${value}`;
+  }
+  return value;
+}
+
 function prefixMediaUrls<T>(value: T, apiBase: string): T {
   if (typeof value === 'string') {
-    if (value.startsWith('/storage/')) {
-      return `${apiBase}${value}` as T;
-    }
-    return value;
+    return resolveBackendAssetUrl(value, apiBase) as T;
   }
   if (Array.isArray(value)) {
     return value.map((item) => prefixMediaUrls(item, apiBase)) as T;

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
+import { resolveBackendAssetUrl } from '../interceptors/auth.interceptor';
 import {
   ApiResponse,
   ApplicationDetail,
@@ -130,13 +131,14 @@ export class StoreApiService {
   }
 
   triggerFileDownload(download: DownloadResponse): void {
-    if (!download.downloadUrl) return;
+    const resolvedUrl = resolveBackendAssetUrl(download.downloadUrl);
+    if (!resolvedUrl) return;
     if (download.isExternal) {
-      window.open(download.downloadUrl, '_blank', 'noopener,noreferrer');
+      window.open(resolvedUrl, '_blank', 'noopener,noreferrer');
       return;
     }
     const anchor = document.createElement('a');
-    anchor.href = download.downloadUrl;
+    anchor.href = resolvedUrl;
     anchor.download = download.fileName || `${download.applicationName}-${download.version}.zip`;
     document.body.appendChild(anchor);
     anchor.click();

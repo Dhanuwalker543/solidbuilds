@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { App } from './app';
 import { AuthService } from './core/auth/auth.service';
+import { resolveBackendAssetUrl } from './core/interceptors/auth.interceptor';
 import { CompactNumberPipe } from './shared/pipes/format.pipes';
 
 @Component({ standalone: true, template: '' })
@@ -99,5 +100,16 @@ describe('SolidBuilds Core', () => {
     expect(auth.ensureValidAdminSession()).toBe(true);
     expect(auth.isAdminAuthenticated()).toBe(true);
     expect(auth.getAdminToken()).toBe('valid-jwt');
+  });
+
+  it('resolves both /storage media and /api application binary URLs to the backend origin', () => {
+    const api = 'https://solidbuilds.onrender.com/';
+    expect(resolveBackendAssetUrl('/storage/Media/logos/app.svg', api)).toBe(
+      'https://solidbuilds.onrender.com/storage/Media/logos/app.svg',
+    );
+    expect(resolveBackendAssetUrl('/api/applications/17/file', api)).toBe(
+      'https://solidbuilds.onrender.com/api/applications/17/file',
+    );
+    expect(resolveBackendAssetUrl('/applications/17', api)).toBe('/applications/17');
   });
 });
