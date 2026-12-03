@@ -517,3 +517,79 @@ export interface BotChallengeVerified {
   passToken: string;
   expiresAt: string;
 }
+
+export interface TelegramConfig {
+  botTokenMasked: string;
+  hasBotToken: boolean;
+  botUsername: string;
+  sourceGroupId: string;
+  notifyInSourceGroup: boolean;
+  webhookUrl: string;
+  webhookSecretConfigured: boolean;
+  webhookActive: boolean;
+  lastWebhookAt?: string;
+  lastWebhookError?: string;
+}
+
+export interface UpdateTelegramConfigRequest {
+  botToken?: string;
+  botUsername?: string;
+  sourceGroupId?: string;
+  clearBotToken?: boolean;
+  notifyInSourceGroup: boolean;
+}
+
+export interface TelegramSourceFile {
+  id: number;
+  telegramChatId: string;
+  telegramMessageId: number;
+  telegramFileId: string;
+  telegramFileUniqueId: string;
+  fileName: string;
+  mimeType?: string;
+  fileSizeBytes: number;
+  formattedSize: string;
+  caption?: string;
+  uploadedBy?: string;
+  applicationId?: number;
+  applicationName?: string;
+  applicationSlug?: string;
+  applicationVersion?: string;
+  encryptedToken: string;
+  botDeepLink: string;
+  downloadCount: number;
+  lastDownloadedAt?: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface TelegramDiscoveredChat {
+  chatId: string;
+  title: string;
+  chatType: string;
+}
+
+export interface TelegramSyncResult {
+  importedCount: number;
+  updatedCount: number;
+  skippedCount: number;
+  discoveredChats: TelegramDiscoveredChat[];
+  message: string;
+}
+
+export interface TelegramBotTestResult {
+  ok: boolean;
+  botUsername: string;
+  botFirstName: string;
+  canReadAllGroupMessages?: boolean;
+  message: string;
+}
+
+export interface TelegramWebhookStatusResult {
+  ok: boolean;
+  webhookUrl: string;
+  pendingUpdateCount: number;
+  lastErrorMessage?: string;
+  message: string;
+}
+

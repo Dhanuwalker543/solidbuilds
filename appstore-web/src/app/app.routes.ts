@@ -32,6 +32,11 @@ export const routes: Routes = [
           import('./features/admin/applications/admin-applications.component').then((m) => m.AdminApplicationsComponent),
       },
       {
+        path: 'telegram',
+        loadComponent: () =>
+          import('./features/admin/telegram/admin-telegram.component').then((m) => m.AdminTelegramComponent),
+      },
+      {
         path: 'categories',
         loadComponent: () =>
           import('./features/admin/categories/admin-categories.component').then((m) => m.AdminCategoriesComponent),

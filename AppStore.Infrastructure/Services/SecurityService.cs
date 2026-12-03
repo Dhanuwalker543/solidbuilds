@@ -163,7 +163,7 @@ public class SecurityService : ISecurityService
     public async Task<BotInspectionResult> InspectIncomingRequestAsync(BotInspectionInput input, CancellationToken ct = default)
     {
         var pathLower = (input.Path ?? "/").ToLowerInvariant();
-        if (pathLower.StartsWith("/storage") || pathLower.StartsWith("/swagger") || pathLower.StartsWith("/favicon"))
+        if (pathLower.StartsWith("/storage") || pathLower.StartsWith("/swagger") || pathLower.StartsWith("/favicon") || pathLower.StartsWith("/api/telegram/webhook"))
             return Allow();
 
         // Always exempt authenticated Admin API management routes from self-lockout

@@ -23,6 +23,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     url.startsWith('/api/users') ||
     url.startsWith('/api/security') && !url.includes('/challenge/') ||
     url.startsWith('/api/media') ||
+    url.startsWith('/api/telegram') ||
     url.startsWith('/api/coffee/donations') && req.method !== 'POST' ||
     (url === '/api/coffee' && req.method === 'PUT') ||
     (url.startsWith('/api/settings') && (req.method === 'PUT' || url.includes('/admin/'))) ||

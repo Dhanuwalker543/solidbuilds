@@ -59,6 +59,8 @@ public static class DependencyInjection
         services.AddScoped<ICoffeeService, CoffeeService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ISettingsService, SettingsService>();
+        services.AddHttpClient<ITelegramApiClient, TelegramHttpClient>();
+        services.AddScoped<ITelegramBotService, TelegramBotService>();
 
         return services;
     }

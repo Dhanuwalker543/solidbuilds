@@ -26,9 +26,15 @@ import {
   SupportTicketDetail,
   SupportTicketDto,
   SupportTicketReplyDto,
+  TelegramBotTestResult,
+  TelegramConfig,
+  TelegramSourceFile,
+  TelegramSyncResult,
+  TelegramWebhookStatusResult,
   TestSmtpResult,
   TimeSeriesPoint,
   UpdateAdminAuthSmtpSettings,
+  UpdateTelegramConfigRequest,
 } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -301,5 +307,57 @@ export class AdminApiService {
 
   updateBotDetectorSettings(payload: BotDetectorSettings): Observable<ApiResponse<BotDetectorSettings>> {
     return this.http.put<ApiResponse<BotDetectorSettings>>('/api/security/settings', payload);
+  }
+
+  // Telegram Bot Vault & Encrypted Links
+  getTelegramConfig(): Observable<ApiResponse<TelegramConfig>> {
+    return this.http.get<ApiResponse<TelegramConfig>>('/api/telegram/config');
+  }
+
+  updateTelegramConfig(payload: UpdateTelegramConfigRequest): Observable<ApiResponse<TelegramConfig>> {
+    return this.http.put<ApiResponse<TelegramConfig>>('/api/telegram/config', payload);
+  }
+
+  verifyTelegramBot(botToken?: string): Observable<ApiResponse<TelegramBotTestResult>> {
+    return this.http.post<ApiResponse<TelegramBotTestResult>>('/api/telegram/verify', { botToken });
+  }
+
+  registerTelegramWebhook(): Observable<ApiResponse<TelegramWebhookStatusResult>> {
+    return this.http.post<ApiResponse<TelegramWebhookStatusResult>>('/api/telegram/webhook/register', {});
+  }
+
+  getTelegramWebhookStatus(): Observable<ApiResponse<TelegramWebhookStatusResult>> {
+    return this.http.get<ApiResponse<TelegramWebhookStatusResult>>('/api/telegram/webhook/status');
+  }
+
+  syncTelegramFiles(): Observable<ApiResponse<TelegramSyncResult>> {
+    return this.http.post<ApiResponse<TelegramSyncResult>>('/api/telegram/sync', {});
+  }
+
+  getTelegramFiles(query: { page?: number; pageSize?: number; search?: string; linkedOnly?: boolean | null }): Observable<ApiResponse<TelegramSourceFile[]>> {
+    let params = new HttpParams();
+    Object.entries(query).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') params = params.set(k, String(v));
+    });
+    return this.http.get<ApiResponse<TelegramSourceFile[]>>('/api/telegram/files', { params });
+  }
+
+  linkTelegramFile(id: number, applicationId: number | null, setAsExternalDownloadUrl = true): Observable<ApiResponse<TelegramSourceFile>> {
+    return this.http.put<ApiResponse<TelegramSourceFile>>(`/api/telegram/files/${id}/link`, {
+      applicationId,
+      setAsExternalDownloadUrl,
+    });
+  }
+
+  regenerateTelegramToken(id: number): Observable<ApiResponse<TelegramSourceFile>> {
+    return this.http.post<ApiResponse<TelegramSourceFile>>(`/api/telegram/files/${id}/regenerate`, {});
+  }
+
+  toggleTelegramFileActive(id: number, isActive: boolean): Observable<ApiResponse<TelegramSourceFile>> {
+    return this.http.put<ApiResponse<TelegramSourceFile>>(`/api/telegram/files/${id}/active`, { isActive });
+  }
+
+  deleteTelegramFile(id: number): Observable<ApiResponse<unknown>> {
+    return this.http.delete<ApiResponse<unknown>>(`/api/telegram/files/${id}`);
   }
 }

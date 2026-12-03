@@ -35,6 +35,7 @@ public class AppStoreDbContext : DbContext
     public DbSet<SecurityEvent> SecurityEvents => Set<SecurityEvent>();
     public DbSet<BlockedIpRule> BlockedIpRules => Set<BlockedIpRule>();
     public DbSet<StoredAsset> StoredAssets => Set<StoredAsset>();
+    public DbSet<TelegramSourceFile> TelegramSourceFiles => Set<TelegramSourceFile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -368,6 +369,25 @@ public class AppStoreDbContext : DbContext
             e.Property(x => x.StoragePath).HasMaxLength(500).IsRequired();
             e.Property(x => x.ContentType).HasMaxLength(150).IsRequired();
             e.Property(x => x.Data).IsRequired();
+        });
+
+        // TelegramSourceFiles (Telegram bot vault files uploaded to source group with encrypted start links)
+        modelBuilder.Entity<TelegramSourceFile>(e =>
+        {
+            e.ToTable("TelegramSourceFiles");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.EncryptedToken).IsUnique();
+            e.HasIndex(x => x.TelegramFileUniqueId);
+            e.HasIndex(x => new { x.TelegramChatId, x.TelegramMessageId });
+            e.Property(x => x.TelegramFileId).HasMaxLength(500).IsRequired();
+            e.Property(x => x.TelegramFileUniqueId).HasMaxLength(200).IsRequired();
+            e.Property(x => x.FileName).HasMaxLength(300).IsRequired();
+            e.Property(x => x.MimeType).HasMaxLength(150);
+            e.Property(x => x.Caption).HasMaxLength(1000);
+            e.Property(x => x.UploadedBy).HasMaxLength(160);
+            e.Property(x => x.EncryptedToken).HasMaxLength(128).IsRequired();
+            e.Property(x => x.BotDeepLink).HasMaxLength(500).IsRequired();
+            e.HasOne(x => x.Application).WithMany().HasForeignKey(x => x.ApplicationId).OnDelete(DeleteBehavior.SetNull);
         });
     }
 

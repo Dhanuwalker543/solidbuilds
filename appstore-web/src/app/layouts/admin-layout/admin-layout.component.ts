@@ -176,6 +176,7 @@ export class AdminLayoutComponent implements OnInit {
   readonly navItems = [
     { label: 'Dashboard', path: '/admin/dashboard', icon: 'grid' },
     { label: 'Applications', path: '/admin/applications', icon: 'layers' },
+    { label: 'Telegram Vault', path: '/admin/telegram', icon: 'send' },
     { label: 'Categories', path: '/admin/categories', icon: 'compass' },
     { label: 'Users', path: '/admin/users', icon: 'users' },
     { label: 'Reviews', path: '/admin/reviews', icon: 'star' },

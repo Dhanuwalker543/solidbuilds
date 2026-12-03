@@ -4,8 +4,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AppStore.Application.Common;
 using AppStore.Application.DTOs;
+using AppStore.Application.Interfaces;
 using AppStore.Infrastructure;
 using AppStore.Infrastructure.Persistence;
+using AppStore.Infrastructure.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +20,7 @@ public class CustomWebAppFactory : WebApplicationFactory<Program>
 {
     private readonly string _dbName = $"AppStoreTestDb_{Guid.NewGuid():N}";
     public string StorageDir { get; } = Path.Combine(Path.GetTempPath(), "AppStoreTestStorage", Guid.NewGuid().ToString("N"));
+    public FakeTelegramApiClient FakeTelegram { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -26,6 +29,7 @@ public class CustomWebAppFactory : WebApplicationFactory<Program>
             var descriptors = services.Where(d =>
                 d.ServiceType == typeof(DbContextOptions<AppStoreDbContext>) ||
                 d.ServiceType == typeof(AppStoreDbContext) ||
+                d.ServiceType == typeof(ITelegramApiClient) ||
                 (d.ServiceType.IsGenericType &&
                  d.ServiceType.GetGenericTypeDefinition() == typeof(Microsoft.EntityFrameworkCore.Infrastructure.IDbContextOptionsConfiguration<>) &&
                  d.ServiceType.GenericTypeArguments[0] == typeof(AppStoreDbContext))).ToList();
@@ -33,6 +37,7 @@ public class CustomWebAppFactory : WebApplicationFactory<Program>
 
             services.AddDbContext<AppStoreDbContext>(options =>
                 options.UseInMemoryDatabase(_dbName));
+            services.AddSingleton<ITelegramApiClient>(FakeTelegram);
         });
 
         builder.UseSetting("Storage:RootPath", StorageDir);
@@ -690,5 +695,198 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
             var db = scope.ServiceProvider.GetRequiredService<AppStoreDbContext>();
             Assert.Equal(0, await db.StoredAssets.CountAsync(x => x.StoragePath.Contains("::part=")));
         }
+    }
+
+    [Fact]
+    public async Task TelegramVault_AutoCapturesSourceGroupUpload_EncryptsLink_AndDeliversOnStart()
+    {
+        var token = await AuthenticateAdminAsync();
+        const long sourceGroupId = -1009988776655L;
+        const long userDmChatId = 77712345L;
+
+        // 1. Save Telegram Bot configuration
+        using var cfgReq = new HttpRequestMessage(HttpMethod.Put, "/api/telegram/config")
+        {
+            Content = JsonContent.Create(new
+            {
+                botToken = "999888777:AAFakeTokenSecret123456",
+                botUsername = "@SolidBuildsTestBot",
+                sourceGroupId = sourceGroupId.ToString(),
+                notifyInSourceGroup = true
+            })
+        };
+        cfgReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var cfgRes = await _client.SendAsync(cfgReq);
+        Assert.Equal(HttpStatusCode.OK, cfgRes.StatusCode);
+        var cfgBody = await cfgRes.Content.ReadFromJsonAsync<ApiResponse<TelegramConfigDto>>(JsonOpts);
+        Assert.Equal("SolidBuildsTestBot", cfgBody!.Data!.BotUsername);
+        Assert.Contains("****", cfgBody.Data.BotTokenMasked);
+
+        // 2. Register webhook (behind HTTPS reverse proxy) & reject bad secret header
+        using var regReq = new HttpRequestMessage(HttpMethod.Post, "/api/telegram/webhook/register");
+        regReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        regReq.Headers.TryAddWithoutValidation("X-Forwarded-Proto", "https");
+        var regRes = await _client.SendAsync(regReq);
+        Assert.Equal(HttpStatusCode.OK, regRes.StatusCode);
+        Assert.False(string.IsNullOrWhiteSpace(_factory.FakeTelegram.RegisteredSecret));
+
+        var badSecretReq = new HttpRequestMessage(HttpMethod.Post, "/api/telegram/webhook")
+        {
+            Content = JsonContent.Create(new { update_id = 1001 })
+        };
+        badSecretReq.Headers.TryAddWithoutValidation("X-Telegram-Bot-Api-Secret-Token", "wrong-secret");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.SendAsync(badSecretReq)).StatusCode);
+
+        // 3. Simulate uploading an APK into Source Group (auto-linked via #app:1)
+        var uploadWebhook = new HttpRequestMessage(HttpMethod.Post, "/api/telegram/webhook")
+        {
+            Content = JsonContent.Create(new
+            {
+                update_id = 1002,
+                message = new
+                {
+                    message_id = 42,
+                    from = new { username = "dhanu_uploader" },
+                    chat = new { id = sourceGroupId, type = "supergroup", title = "SolidBuilds Source" },
+                    caption = "Release build #app:1",
+                    document = new
+                    {
+                        file_id = "BQACAgUAAxkBAAIBQ2fakefileid",
+                        file_unique_id = "AgADfakeunique42",
+                        file_name = "Monolith_v3.4.apk",
+                        mime_type = "application/vnd.android.package-archive",
+                        file_size = 52428800L
+                    }
+                }
+            })
+        };
+        uploadWebhook.Headers.TryAddWithoutValidation("X-Telegram-Bot-Api-Secret-Token", _factory.FakeTelegram.RegisteredSecret);
+        var uploadHookRes = await _client.SendAsync(uploadWebhook);
+        Assert.Equal(HttpStatusCode.OK, uploadHookRes.StatusCode);
+
+        // 4. Verify database stored file details, encrypted token <= 64 chars, and deep link
+        using var listReq = new HttpRequestMessage(HttpMethod.Get, "/api/telegram/files");
+        listReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var listRes = await _client.SendAsync(listReq);
+        Assert.Equal(HttpStatusCode.OK, listRes.StatusCode);
+        var filesBody = await listRes.Content.ReadFromJsonAsync<ApiResponse<List<TelegramSourceFileDto>>>(JsonOpts);
+        var stored = Assert.Single(filesBody!.Data!, f => f.FileName == "Monolith_v3.4.apk");
+
+        Assert.Equal(1, stored.ApplicationId);
+        Assert.InRange(stored.EncryptedToken.Length, 40, 64);
+        Assert.DoesNotContain("app1", stored.EncryptedToken, StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith("https://t.me/SolidBuildsTestBot?start=", stored.BotDeepLink);
+        Assert.Matches("^[A-Za-z0-9_-]+$", stored.EncryptedToken);
+
+        // Verify source group reply notification was sent
+        Assert.Contains(_factory.FakeTelegram.SentMessages, m => m.ChatId == sourceGroupId && m.Text.Contains(stored.BotDeepLink));
+
+        // 5. Simulate user opening https://t.me/SolidBuildsTestBot?start=<encrypted>
+        var userStartWebhook = new HttpRequestMessage(HttpMethod.Post, "/api/telegram/webhook")
+        {
+            Content = JsonContent.Create(new
+            {
+                update_id = 1003,
+                message = new
+                {
+                    message_id = 9,
+                    chat = new { id = userDmChatId, type = "private" },
+                    text = $"/start {stored.EncryptedToken}"
+                }
+            })
+        };
+        userStartWebhook.Headers.TryAddWithoutValidation("X-Telegram-Bot-Api-Secret-Token", _factory.FakeTelegram.RegisteredSecret);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(userStartWebhook)).StatusCode);
+
+        Assert.Contains(_factory.FakeTelegram.SentDocuments, d => d.ChatId == userDmChatId && d.FileId == "BQACAgUAAxkBAAIBQ2fakefileid");
+
+        // 6. Verify tampered token does NOT deliver file and increments nothing
+        var docsBeforeTamper = _factory.FakeTelegram.SentDocuments.Count;
+        var badToken = stored.EncryptedToken[..^1] + (stored.EncryptedToken[^1] == 'A' ? 'B' : 'A');
+        var tamperWebhook = new HttpRequestMessage(HttpMethod.Post, "/api/telegram/webhook")
+        {
+            Content = JsonContent.Create(new
+            {
+                update_id = 1004,
+                message = new
+                {
+                    message_id = 10,
+                    chat = new { id = userDmChatId, type = "private" },
+                    text = $"/start {badToken}"
+                }
+            })
+        };
+        tamperWebhook.Headers.TryAddWithoutValidation("X-Telegram-Bot-Api-Secret-Token", _factory.FakeTelegram.RegisteredSecret);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(tamperWebhook)).StatusCode);
+        Assert.Equal(docsBeforeTamper, _factory.FakeTelegram.SentDocuments.Count);
+        Assert.Contains(_factory.FakeTelegram.SentMessages, m => m.ChatId == userDmChatId && m.Text.Contains("Invalid"));
+
+        // 7. Rotate token & verify old token no longer works? Wait: same Id still decrypts with valid key unless revoked; test Revoke
+        using var revokeReq = new HttpRequestMessage(HttpMethod.Put, $"/api/telegram/files/{stored.Id}/active")
+        {
+            Content = JsonContent.Create(new { isActive = false })
+        };
+        revokeReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(revokeReq)).StatusCode);
+
+        var revokedStartWebhook = new HttpRequestMessage(HttpMethod.Post, "/api/telegram/webhook")
+        {
+            Content = JsonContent.Create(new
+            {
+                update_id = 1005,
+                message = new
+                {
+                    message_id = 11,
+                    chat = new { id = userDmChatId, type = "private" },
+                    text = $"/start {stored.EncryptedToken}"
+                }
+            })
+        };
+        revokedStartWebhook.Headers.TryAddWithoutValidation("X-Telegram-Bot-Api-Secret-Token", _factory.FakeTelegram.RegisteredSecret);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(revokedStartWebhook)).StatusCode);
+        Assert.Equal(docsBeforeTamper, _factory.FakeTelegram.SentDocuments.Count);
+        Assert.Contains(_factory.FakeTelegram.SentMessages, m => m.ChatId == userDmChatId && m.Text.Contains("no longer active"));
+    }
+}
+
+public class FakeTelegramApiClient : ITelegramApiClient
+{
+    public string RegisteredWebhookUrl { get; private set; } = string.Empty;
+    public string RegisteredSecret { get; private set; } = string.Empty;
+    public List<(long ChatId, string FileId, string? Caption)> SentDocuments { get; } = new();
+    public List<(long ChatId, string Text, int? ReplyToMessageId)> SentMessages { get; } = new();
+
+    public Task<(bool Ok, string? Username, string? FirstName, bool? CanReadAllGroupMessages, string? Error)> GetMeAsync(
+        string botToken, CancellationToken ct = default)
+        => Task.FromResult<(bool, string?, string?, bool?, string?)>((true, "SolidBuildsTestBot", "SolidBuilds Test Bot", true, null));
+
+    public Task<(bool Ok, string? Url, int PendingCount, string? LastErrorMessage, string? Error)> GetWebhookInfoAsync(
+        string botToken, CancellationToken ct = default)
+        => Task.FromResult<(bool, string?, int, string?, string?)>((true, RegisteredWebhookUrl, 0, null, null));
+
+    public Task<(bool Ok, string? Error)> SetWebhookAsync(
+        string botToken, string webhookUrl, string secretToken, CancellationToken ct = default)
+    {
+        RegisteredWebhookUrl = webhookUrl;
+        RegisteredSecret = secretToken;
+        return Task.FromResult<(bool, string?)>((true, null));
+    }
+
+    public Task<(bool Ok, IReadOnlyList<JsonElement> Updates, string? Error)> GetUpdatesAsync(
+        string botToken, long? offset, CancellationToken ct = default)
+        => Task.FromResult<(bool, IReadOnlyList<JsonElement>, string?)>((true, Array.Empty<JsonElement>(), null));
+
+    public Task<(bool Ok, string? Error)> SendDocumentAsync(
+        string botToken, long chatId, string fileId, string? caption, CancellationToken ct = default)
+    {
+        SentDocuments.Add((chatId, fileId, caption));
+        return Task.FromResult<(bool, string?)>((true, null));
+    }
+
+    public Task<(bool Ok, string? Error)> SendMessageAsync(
+        string botToken, long chatId, string text, int? replyToMessageId = null, CancellationToken ct = default)
+    {
+        SentMessages.Add((chatId, text, replyToMessageId));
+        return Task.FromResult<(bool, string?)>((true, null));
     }
 }
