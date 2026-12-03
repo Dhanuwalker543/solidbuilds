@@ -673,6 +673,12 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
         var downloadedBytes = await downloadRes.Content.ReadAsByteArrayAsync();
         Assert.Equal(largeApk, downloadedBytes);
 
+        // Record a download event so ApplicationDownloads -> ApplicationVersions FK is also exercised on delete
+        using var recDlReq = new HttpRequestMessage(HttpMethod.Post, $"/api/applications/{createdApp.Id}/download?platform=Android");
+        recDlReq.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Linux; Android 14) Chrome/131.0");
+        recDlReq.Headers.TryAddWithoutValidation("X-Client-Signals", "{\"dwellMs\":1200}");
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(recDlReq)).StatusCode);
+
         // Delete application and verify chunk rows are cleaned up
         using var delReq = new HttpRequestMessage(HttpMethod.Delete, $"/api/applications/{createdApp.Id}");
         delReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

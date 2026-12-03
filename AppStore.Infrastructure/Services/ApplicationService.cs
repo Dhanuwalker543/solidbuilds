@@ -530,11 +530,28 @@ public class ApplicationService : IApplicationService
         var app = await repo.Query(false).Include(a => a.Files).FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new NotFoundException($"Application #{id} not found.");
 
-        foreach (var file in app.Files)
-            _storage.DeleteStoredFileIfExists(file.RelativePath);
+        var filePaths = app.Files.Select(f => f.RelativePath).ToList();
+
+        // Delete Restrict-linked children (Downloads -> Versions) before cascading Files/App in PostgreSQL
+        var downloadRepo = _uow.Repository<ApplicationDownload>();
+        var downloads = await downloadRepo.Query(false).Where(d => d.ApplicationId == id).ToListAsync(ct);
+        foreach (var download in downloads)
+            downloadRepo.Remove(download);
+
+        var versionRepo = _uow.Repository<ApplicationVersion>();
+        var versions = await versionRepo.Query(false).Where(v => v.ApplicationId == id).ToListAsync(ct);
+        foreach (var version in versions)
+            versionRepo.Remove(version);
+
+        if (downloads.Count > 0 || versions.Count > 0)
+            await _uow.SaveChangesAsync(ct);
 
         repo.Remove(app);
         await _uow.SaveChangesAsync(ct);
+
+        foreach (var path in filePaths)
+            _storage.DeleteStoredFileIfExists(path);
+
         await LogAdminAsync(adminUserId, "Application.Deleted", id.ToString(), $"Deleted application '{app.Name}'", ct);
     }
 
