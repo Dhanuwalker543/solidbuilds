@@ -11,7 +11,7 @@ namespace AppStore.Infrastructure.Persistence;
 
 public static partial class DbInitializer
 {
-    private const string SchemaVersionStamp = "20261207_v2";
+    private const string SchemaVersionStamp = "20261207_v3";
 
     public static async Task SeedAsync(
         AppStoreDbContext db,
@@ -1815,9 +1815,11 @@ public static partial class DbInitializer
                         END IF;
                         REVOKE ALL ON FUNCTION public.edge_assert_auth(text) FROM PUBLIC;
                         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'postgres') THEN
+                            GRANT EXECUTE ON FUNCTION public.edge_assert_auth(text) TO postgres;
                             GRANT SELECT, INSERT, UPDATE ON TABLE public."PlatformSettings" TO postgres;
                             GRANT SELECT, INSERT, UPDATE ON TABLE public."TelegramSourceFiles" TO postgres;
                             GRANT SELECT, UPDATE ON TABLE public."Applications" TO postgres;
+                            GRANT SELECT, INSERT ON TABLE public."ApplicationDownloads" TO postgres;
                             GRANT SELECT ON TABLE public."StoredAssets" TO postgres;
                             GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."EdgeHttpCache" TO postgres;
                             IF to_regclass('public."PlatformSettings_Id_seq"') IS NOT NULL THEN
@@ -1825,6 +1827,9 @@ public static partial class DbInitializer
                             END IF;
                             IF to_regclass('public."TelegramSourceFiles_Id_seq"') IS NOT NULL THEN
                                 GRANT USAGE, SELECT ON SEQUENCE public."TelegramSourceFiles_Id_seq" TO postgres;
+                            END IF;
+                            IF to_regclass('public."ApplicationDownloads_Id_seq"') IS NOT NULL THEN
+                                GRANT USAGE, SELECT ON SEQUENCE public."ApplicationDownloads_Id_seq" TO postgres;
                             END IF;
                         END IF;
                     END $$;

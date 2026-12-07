@@ -38,7 +38,7 @@ public static partial class DbInitializer
         try
         {
             await db.Database.ExecuteSqlRawAsync("""
-                CREATE OR REPLACE FUNCTION public.edge_store_applications(p_auth text, p_query jsonb DEFAULT '{}'::jsonb)
+                CREATE OR REPLACE FUNCTION public.edge_store_applications(p_auth text, p_query jsonb DEFAULT jsonb_build_object())
                 RETURNS jsonb
                 LANGUAGE plpgsql
                 SECURITY DEFINER
@@ -714,9 +714,10 @@ public static partial class DbInitializer
                 END $$;
                 """);
         }
-        catch
+        catch (Exception ex)
         {
             // Ignore cleanly if current database user does not own target functions/tables
+            Console.Error.WriteLine($"[DbInitializer] EnsureEdgeStorefrontFunctionsAsync skipped: {ex.Message}");
         }
     }
 }

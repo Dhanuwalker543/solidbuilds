@@ -806,7 +806,9 @@ public class ApiIntegrationTests : IClassFixture<CustomWebAppFactory>
 
         // 6. Verify tampered token does NOT deliver file and increments nothing
         var docsBeforeTamper = _factory.FakeTelegram.SentDocuments.Count;
-        var badToken = stored.EncryptedToken[..^1] + (stored.EncryptedToken[^1] == 'A' ? 'B' : 'A');
+        var chars = stored.EncryptedToken.ToCharArray();
+        chars[10] = chars[10] == 'A' ? 'B' : 'A';
+        var badToken = new string(chars);
         var tamperWebhook = new HttpRequestMessage(HttpMethod.Post, "/api/telegram/webhook")
         {
             Content = JsonContent.Create(new
