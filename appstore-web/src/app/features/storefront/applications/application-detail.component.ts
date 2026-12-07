@@ -6,7 +6,6 @@ import {
   ApplicationDetail,
   ApplicationRatingBreakdown,
   ApplicationSummary,
-  DownloadResponse,
   ReviewDto,
 } from '../../../core/models/api.models';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -105,32 +104,6 @@ import { CompactNumberPipe } from '../../../shared/pipes/format.pipes';
               </div>
             </div>
           </div>
-
-          @if (lastDownload(); as dl) {
-            <div class="mx-6 sm:mx-10 mb-8 rounded-2xl border border-[#C5C8C7] bg-white/75 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div>
-                <p class="font-semibold text-[#181A1B]">Download Recorded ({{ dl.downloadedAt | date:'medium' }})</p>
-                @if (dl.sha256Hash) {
-                  <p class="font-mono text-[11px] text-[#454849] mt-0.5 break-all">SHA-256: {{ dl.sha256Hash }}</p>
-                }
-              </div>
-              @if (dl.isExternal && dl.downloadUrl) {
-                <a
-                  [href]="dl.downloadUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="px-3.5 py-1.5 rounded-full bg-[#181A1B] text-[#F4F4F1] font-medium text-[11px] shrink-0 inline-flex items-center gap-1.5 hover:opacity-90"
-                >
-                  <span>Open Download Link</span>
-                  <app-icon name="external-link" [size]="12"></app-icon>
-                </a>
-              } @else {
-                <span class="px-3 py-1 rounded-full bg-[#252728] text-[#F4F4F1] font-mono text-[11px] shrink-0">
-                  Verified Release
-                </span>
-              }
-            </div>
-          }
         </section>
 
         <!-- Screenshots Gallery -->
@@ -421,7 +394,6 @@ export class ApplicationDetailComponent implements OnInit {
   readonly reviews = signal<ReviewDto[]>([]);
   readonly downloading = signal(false);
   readonly submittingReview = signal(false);
-  readonly lastDownload = signal<DownloadResponse | null>(null);
   readonly lightboxUrl = signal<string | null>(null);
   readonly reportTarget = signal<ReviewDto | null>(null);
   readonly descriptionExpanded = signal(false);
@@ -443,7 +415,6 @@ export class ApplicationDetailComponent implements OnInit {
 
   private loadAll(id: number): void {
     this.loading.set(true);
-    this.lastDownload.set(null);
     this.descriptionExpanded.set(false);
     this.storeApi.getApplicationDetail(id).subscribe({
       next: (res) => {
@@ -484,7 +455,6 @@ export class ApplicationDetailComponent implements OnInit {
       next: (res) => {
         this.downloading.set(false);
         if (res.success && res.data) {
-          this.lastDownload.set(res.data);
           this.app.update((a) => (a ? { ...a, totalDownloads: res.data.totalDownloads } : a));
           if (!directExternalUrl) {
             this.storeApi.triggerFileDownload(res.data);

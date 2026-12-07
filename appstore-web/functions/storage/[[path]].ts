@@ -40,7 +40,7 @@ export async function onRequest(context: PagesContext): Promise<Response> {
     return new Response(cached.body, { status: cached.status, headers });
   }
 
-  const fastUpstream = await fetchWithTimeout(upstreamUrl, { method: 'GET' }, 2500);
+  const fastUpstream = await fetchWithTimeout(upstreamUrl, { method: 'GET' }, 1200);
   if (fastUpstream && fastUpstream.ok) {
     const bytes = await fastUpstream.arrayBuffer();
     const contentType = fastUpstream.headers.get('content-type') || 'application/octet-stream';

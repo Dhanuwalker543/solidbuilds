@@ -9,14 +9,39 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace AppStore.Infrastructure.Persistence;
 
-public static class DbInitializer
+public static partial class DbInitializer
 {
+    private const string SchemaVersionStamp = "20261207_v2";
+
     public static async Task SeedAsync(
         AppStoreDbContext db,
         string storageRoot,
         string? defaultEdgeWebhookUrl = null,
         string? edgeCacheSecretSha256 = null)
     {
+        Directory.CreateDirectory(Path.Combine(storageRoot, "Applications"));
+        Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "logos"));
+        Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "banners"));
+        Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "screenshots"));
+        Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "categories"));
+        Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "avatars"));
+        Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "coffee"));
+
+        if (db.Database.IsNpgsql())
+        {
+            try
+            {
+                var fastPath = await db.PlatformSettings.AnyAsync(
+                    s => s.SettingKey == "System.SchemaVersion" && s.SettingValue == SchemaVersionStamp);
+                if (fastPath && await db.Roles.AnyAsync())
+                    return;
+            }
+            catch
+            {
+                // Proceed with full setup on fresh database
+            }
+        }
+
         if (db.Database.IsSqlServer() && db.Database.GetMigrations().Any())
         {
             await db.Database.MigrateAsync();
@@ -39,18 +64,12 @@ public static class DbInitializer
         await EnsureApplicationModColumnsAsync(db);
         await EnsurePostgresPublicSchemaHardenedAsync(db);
         await EnsureTelegramSeedAsync(db, defaultEdgeWebhookUrl, edgeCacheSecretSha256);
-
-        Directory.CreateDirectory(Path.Combine(storageRoot, "Applications"));
-        Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "logos"));
-        Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "banners"));
-        Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "screenshots"));
-        Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "categories"));
-        Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "avatars"));
-        Directory.CreateDirectory(Path.Combine(storageRoot, "Media", "coffee"));
+        await EnsureEdgeStorefrontFunctionsAsync(db);
 
         if (await db.Roles.AnyAsync())
         {
             await EnsureAdminAndBrandingAsync(db, storageRoot);
+            await StampSchemaVersionAsync(db);
             return;
         }
 
@@ -883,6 +902,7 @@ public static class DbInitializer
 
         await db.SaveChangesAsync();
         await EnsureSecuritySeedAsync(db);
+        await StampSchemaVersionAsync(db);
         _ = defaultCoffeeQr;
     }
 
